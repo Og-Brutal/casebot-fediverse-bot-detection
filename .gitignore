@@ -1,0 +1,28 @@
+# Python / environments
+.venv/
+__pycache__/
+*.pyc
+catboost_info/
+
+# Data: not redistributed (size, and the Cresci-2017 licence). See README → Data.
+data/
+
+# Exploration logs and intermediate per-fold files
+results/explore/
+results/**/part_*
+
+# Slide build tooling
+slides/node_modules/
+slides/package-lock.json
+
+# Local-only material (not part of the public repository)
+kaggle/
+paper_writing_kit/
+WRITING_GUIDE.md
+SUBMISSION_CHECKLIST.md
+SLIDES_OUTLINE.md
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
