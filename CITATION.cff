@@ -1,0 +1,68 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite it as below, and also cite the base paper and datasets listed under references."
+type: software
+title: "CASE-Bot: A Calibrated Stacked Ensemble with Out-of-Fold Embedding Probes for Social Bot Detection on Mastodon"
+authors:
+  - family-names: Haider
+    given-names: Daniyal
+  - family-names: Wahab
+    given-names: Abdul
+repository-code: "https://github.com/Og-Brutal/casebot-fediverse-bot-detection"
+license: MIT
+date-released: "2026-11-30"
+keywords:
+  - social bot detection
+  - Mastodon
+  - Fediverse
+  - stacked ensemble
+  - calibration
+  - explainable AI
+references:
+  - type: article
+    title: "Bots into the Fediverse"
+    authors:
+      - family-names: Moreno
+        given-names: F.
+      - family-names: Perdomo-Quinteiro
+        given-names: P.
+      - family-names: Hernández-Peñaloza
+        given-names: G.
+      - family-names: Álvarez
+        given-names: F.
+      - family-names: Belmonte
+        given-names: A.
+      - family-names: Barbero-Álvarez
+        given-names: M. A.
+    journal: "Social Network Analysis and Mining"
+    volume: 16
+    issue: 27
+    year: 2026
+    doi: "10.1007/s13278-025-01567-z"
+  - type: dataset
+    title: "Bot Into The Fediverse dataset"
+    authors:
+      - family-names: Moreno García
+        given-names: F.
+    publisher:
+      name: Zenodo
+    year: 2025
+    doi: "10.5281/zenodo.17987595"
+  - type: conference-paper
+    title: "The paradigm-shift of social spambots: Evidence, theories, and tools for the arms race"
+    authors:
+      - family-names: Cresci
+        given-names: Stefano
+      - family-names: Di Pietro
+        given-names: Roberto
+      - family-names: Petrocchi
+        given-names: Marinella
+      - family-names: Spognardi
+        given-names: Angelo
+      - family-names: Tesconi
+        given-names: Maurizio
+    conference:
+      name: "WWW '17 Companion"
+    year: 2017
+    start: 963
+    end: 972
+    doi: "10.1145/3041021.3055129"
