@@ -1,0 +1,15 @@
+\begin{table}[!t]
+\centering
+\caption{Uncertainty-aware triage with a 99\% target accuracy on automatic decisions (thresholds chosen on one half, evaluated on the other; mean of 10 evaluations).}
+\label{tab:triage}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Model & Coverage & Review & Auto acc. & FP auto & FP single \\
+\midrule
+XGBoost, metadata (base) & 54.7\% & 45.3\% & 98.87\% & 7.1 & 93.5 \\
+CASE-Bot (ours) & 65.0\% & 35.0\% & 98.92\% & 8.7 & 81.6 \\
+\bottomrule
+\end{tabular}
+\end{table}

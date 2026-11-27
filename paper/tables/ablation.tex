@@ -1,0 +1,12 @@
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Configuration & Acc. (\%) & ROC-AUC & Log-loss & ECE \\
+\midrule
+CASE-Bot (full) & 93.69$\pm$0.66 & 0.9809 & 0.1734 & 0.017 \\
+-- embedding/kNN probes & 93.58$\pm$0.60 & 0.9783 & 0.1819 & 0.017 \\
+-- language indicators & 93.73$\pm$0.64 & 0.9810 & 0.1729 & 0.017 \\
+-- stacking (single LightGBM) & 93.61$\pm$0.56 & 0.9782 & 0.2470 & 0.042 \\
+tuned LightGBM, metadata only & 93.58$\pm$0.51 & 0.9784 & 0.2433 & 0.042 \\
+base XGBoost (Table 2) & 93.00$\pm$0.69 & 0.9770 & 0.1901 & 0.017 \\
+\bottomrule
+\end{tabular}

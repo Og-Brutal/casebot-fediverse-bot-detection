@@ -1,0 +1,14 @@
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Approach & Acc. (\%) & F1$_w$ (\%) & MCC & ROC-AUC & PR-AUC & ECE \\
+\midrule
+Logistic Regression & 82.40$\pm$0.96 & 82.41$\pm$0.96 & 0.643 & 0.8859 & 0.8996 & 0.081 \\
+Random Forest & 79.34$\pm$1.01 & 78.77$\pm$1.08 & 0.585 & 0.8982 & 0.9204 & 0.187 \\
+Bot-DenseNet & 83.57$\pm$1.06 & 83.58$\pm$1.07 & 0.667 & 0.9012 & 0.9145 & 0.034 \\
+MLP & 83.81$\pm$0.81 & 83.79$\pm$0.81 & 0.672 & 0.9039 & 0.9190 & 0.064 \\
+\midrule
+XGBoost (base, full) & 92.21$\pm$0.93 & 92.21$\pm$0.93 & 0.842 & 0.9768 & 0.9829 & 0.032 \\
+XGBoost (base, metadata) & 93.00$\pm$0.69 & 93.00$\pm$0.68 & 0.858 & 0.9770 & 0.9817 & 0.017 \\
+\textbf{CASE-Bot (ours)} & 93.69$\pm$0.66 & 93.69$\pm$0.66 & 0.872 & 0.9809 & 0.9851 & 0.017 \\
+\bottomrule
+\end{tabular}

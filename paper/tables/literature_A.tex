@@ -1,0 +1,35 @@
+\begin{table*}[!t]
+\centering
+\caption{Comparative analysis (Part 1): the base study, reviews, explainability, and transformer-based studies.}
+\label{tab:comparisonA}
+\scriptsize
+\setlength{\tabcolsep}{1.8pt}
+\renewcommand{\arraystretch}{1.04}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{1.75cm}>{\raggedright\arraybackslash}p{2.45cm}>{\raggedright\arraybackslash}p{3.05cm}>{\raggedright\arraybackslash}p{2.35cm}>{\raggedright\arraybackslash}p{2.35cm}>{\raggedright\arraybackslash}p{2.50cm}>{\raggedright\arraybackslash}p{2.60cm}@{}}
+\toprule
+\textbf{Article} & \textbf{Problem} & \textbf{Methodology} & \textbf{Dataset} & \textbf{Evaluation} & \textbf{Key findings} & \textbf{Limitations} \\
+\midrule
+\cite{moreno2026} Moreno 2026 (base) & Federated bot detection; four-class taxonomy & XGBoost; metadata + BERT embeddings; metadata-only ablation; random five-fold CV & 637,251 crawled; only 5,105 Mastodon accounts released; 14,411 Mastodon--Cresci users for four classes & Accuracy, F1, per-class P/R & 97.39\% four-class accuracy; metadata-only matches embeddings & Platform confounded with class; untuned XGBoost; no calibration or significance tests \\
+\addlinespace
+\cite{alkathiri2025} Alkathiri 2025 & Fragmented evidence on ML detection challenges & Kitchenham SLR; four databases; 2010--2024 & Secondary studies & Qualitative synthesis & Data quality, generalisation, imbalance, adversarial resistance remain open & Search ends June 2024; no meta-analysis; no empirical test \\
+\addlinespace
+\cite{cresci2025} Cresci 2025 & Biases, hype, irreconcilable findings & Critical conceptual analysis of methods and claims & Illustrative prior studies & Argumentative & Identifies fallacies; calls for rigorous, responsible methodology & No empirical validation; recommendations not operationalised \\
+\addlinespace
+\cite{meng2026} Meng 2026 & Method--bot-type mismatch; conceptual ambiguity & Review; three-dimension typology; compares rule, ML, unsupervised, LLM methods & Bluesky: 4,071 bots, 6,386 humans & Comparative accuracy/F1 & No method dominates; multimethod strategies needed; LLM methods costly & Single platform; constructed labels; no Mastodon \\
+\addlinespace
+\cite{lopez2025} Lopez-Joya 2025 & Generative-AI bots; overlapping classes; misclassification & Review; new taxonomy; XAI and data mining on profile measures & TwiBot-20/22, Cresci-15/17, Botometer sets & XAI feature analysis & Profile features drive misclassification; taxonomy reduces overlap & Review-level; no new benchmark; generative bots scarce in labels \\
+\addlinespace
+\cite{lopez2026} Lopez-Joya 2026 & Narrow, non-interpretable feature sets & MI + RF importance + SHAP; classical ML; universal/common/dataset-specific features & TwiBot-22, TwiBot-20, Cresci-15/17 & Accuracy, F1, ROC-AUC; cross-dataset & Metadata can match SOTA with interpretability; generalisation uneven & Classical models; platform-specific features; no graph or raw text \\
+\addlinespace
+\cite{razo2026} Razo 2026 & Accurate and interpretable X detection & NN, SVM, RF, XGBoost; five-fold stratified CV; balancing & TwiBot-22 subset: 1,000 accounts, 50/50 & Accuracy, P/R/F1; NN 95.6$\pm$0.6\% & Balanced small sample yields high accuracy & 1,000 balanced instances; single dataset; no prevalence test \\
+\addlinespace
+\cite{fate2026} Ng 2026 & Ethical risks: fairness, accountability, transparency & FATe framework; dataset audit; user-experience analysis & Detection datasets; user accounts & Qualitative ethical analysis & False positives harm legitimate users; transparency needed & Preliminary; no fairness metrics; no mitigation study \\
+\addlinespace
+\cite{akhtar2025} Akhtar 2025 & Sophisticated bots; manipulable features; poor transfer & BotSSCL self-supervised contrastive learning & Two public benchmarks (incl.\ TwiBot-20) & F1 (+6--8\%); adversarial evasion & Contrastive embeddings improve transfer and robustness & Twitter-centric; pretraining cost; no calibration \\
+\addlinespace
+\cite{botdmm2026} Duan 2026 (BotDMM) & LLM bots evolve text and relations & Dual-channel: LSTM text + AMR + dynamic GCN; orthogonality & BotSim-24 (2,907; 1,000 bots); TwiBot-20/SDAR & Accuracy, P/R/F1; ablations & Temporal multimodal modelling beats static baselines & Simulated bots; needs graph and sequence data absent from Fediverse release \\
+\addlinespace
+\cite{llmbotguard2025} Duan 2025 (LLM-BotGuard) & LLM bots mimic context and interaction & Pattern features + mixture of experts + GraphSAGE & Twitter/X benchmarks with LLM-driven bots & Accuracy/F1; ablations & MoE plus graph improves LLM-bot detection & Complex; graph-dependent; Fediverse transfer untested \\
+\bottomrule
+\end{tabularx}
+\end{table*}

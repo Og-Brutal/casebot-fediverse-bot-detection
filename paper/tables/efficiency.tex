@@ -1,0 +1,19 @@
+\begin{table}[!t]
+\centering
+\caption{Computational cost (mean over 25 folds, 12-core CPU, no GPU).}
+\label{tab:eff}
+\scriptsize
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Approach & Training (s) & Inference (ms / 1{,}000 acc.) \\
+\midrule
+Logistic Regression & 6.1 & 24.4 \\
+Random Forest & 0.4 & 27.8 \\
+Bot-DenseNet & 0.7 & 8.9 \\
+MLP & 2.9 & 20.0 \\
+XGBoost, full (base) & 11.0 & 4.4 \\
+XGBoost, metadata (base) & 0.1 & 1.1 \\
+CASE-Bot (ours) & 70.9 & 190.9 \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,57 @@
+\begin{table}[!t]
+\centering
+\caption{Prevalence shift: PR-AUC and precision at 90\% recall when bots are sub-sampled to a realistic share of the test stream (200 draws).}
+\label{tab:prev}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{3.65\% bots} & \multicolumn{2}{c}{10\% bots} \\
+Approach & PR-AUC & P@R90 & PR-AUC & P@R90 \\
+\midrule
+Logistic Regression & 0.277 & 0.101 & 0.497 & 0.234 \\
+Random Forest & 0.414 & 0.100 & 0.611 & 0.238 \\
+Bot-DenseNet & 0.323 & 0.109 & 0.554 & 0.267 \\
+MLP & 0.350 & 0.119 & 0.568 & 0.270 \\
+XGBoost, full (base) & 0.809 & 0.398 & 0.894 & 0.650 \\
+XGBoost, metadata (base) & 0.757 & 0.398 & 0.871 & 0.650 \\
+CASE-Bot (ours) & 0.798 & 0.447 & 0.895 & 0.688 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!t]
+\centering
+\caption{Leave-one-language-out accuracy in \% (train on all other languages). LR: logistic regression; RF: random forest; DN: Bot-DenseNet; XGB: XGBoost, metadata (base).}
+\label{tab:lolo}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Lang. & $n$ & LR & RF & DN & XGB & CASE-Bot \\
+\midrule
+en & 3124 & 76.9 & 78.3 & 79.8 & 91.8 & 92.1 \\
+de & 777 & 86.5 & 83.7 & 87.6 & 94.3 & 95.4 \\
+ja & 381 & 81.1 & 61.7 & 75.3 & 85.8 & 87.7 \\
+fr & 238 & 80.7 & 73.5 & 84.0 & 93.7 & 94.5 \\
+es & 198 & 83.3 & 82.8 & 81.8 & 95.5 & 96.5 \\
+\midrule
+weighted & -- & 79.2 & 77.8 & 81.0 & 92.0 & 92.6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!t]
+\centering
+\caption{De-duplicated data (exact duplicate rows removed), 5-fold CV.}
+\label{tab:dedup}
+\scriptsize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Approach & Acc. & F1$_w$ & ROC-AUC \\
+\midrule
+XGBoost, metadata (base) & 0.9291 & 0.9291 & 0.9769 \\
+CASE-Bot (ours) & 0.9366 & 0.9366 & 0.9806 \\
+\bottomrule
+\end{tabular}
+\end{table}

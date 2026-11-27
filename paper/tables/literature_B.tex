@@ -1,0 +1,33 @@
+\begin{table*}[!t]
+\centering
+\caption{Comparative analysis (Part 2): transformer, graph, fusion, generalisation, and uncertainty studies.}
+\label{tab:comparisonB}
+\scriptsize
+\setlength{\tabcolsep}{1.8pt}
+\renewcommand{\arraystretch}{1.04}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{1.75cm}>{\raggedright\arraybackslash}p{2.45cm}>{\raggedright\arraybackslash}p{3.05cm}>{\raggedright\arraybackslash}p{2.35cm}>{\raggedright\arraybackslash}p{2.35cm}>{\raggedright\arraybackslash}p{2.50cm}>{\raggedright\arraybackslash}p{2.60cm}@{}}
+\toprule
+\textbf{Article} & \textbf{Problem} & \textbf{Methodology} & \textbf{Dataset} & \textbf{Evaluation} & \textbf{Key findings} & \textbf{Limitations} \\
+\midrule
+\cite{botevo2026} Zhang 2026 (BotEvo) & Static, unimodal detectors fail evolving bots & Behavioural evolution + post weighting + gated fusion + two-stage thresholds & BotSim; TwiBot-20/SDAR & F1 96.46 / 89.30; 14 baselines & Evolution modelling and risk-stratified thresholds improve F1 & Simulated bots; dataset-specific thresholds; needs longitudinal data \\
+\addlinespace
+\cite{lkd2026} Ye 2026 (LKD) & GNN inference needs neighbours; text-only lacks collective signals & LLM summarisation + GNN teacher to LM student; dual-objective distillation & Cresci-2015, TwiBot-20 & Accuracy, F1; label-scarce and sparse-graph settings & Graph-less student retains accuracy at lower deployment cost & Twitter-only; teacher required; no calibration \\
+\addlinespace
+\cite{botinfused2026} Sogunle 2026 & Poor transfer to unseen data & Stacked INSTRUCTOR/USE/DistilBERT + metadata to DNN; domain adaptation & X data; unseen reality-TV seasons & Accuracy 97.3\%, F1 0.972 & Transfer and stacked embeddings improve cross-domain accuracy & Single platform and domain; embedding cost; label noise \\
+\addlinespace
+\cite{cbmte2025} Cheng 2025 (CB-MTE) & Single-source features miss coordination & Metadata portraits + DistilBERT + community graph embeddings + manifold + CatBoost & TwiBot-22 & Accuracy, P/R/F1; ablations & Multi-source fusion beats mainstream detectors & TwiBot-22 only; needs interaction graph; no cross-domain \\
+\addlinespace
+\cite{mmhgt2025} Luo 2025 (MM-HGT-Bot) & Coarse tie modelling; weak content--relation fusion & Following vs.\ follower graphs + heterogeneous graph transformer + content fusion & Cresci-15, TwiBot-20 & Accuracy, P/R/F1 & Theoretically grounded tie decomposition improves detection & Twitter-only; full graph required; no Fediverse \\
+\addlinespace
+\cite{dualgnn2026} Song 2026 (Dual GNN) & Behavioural similarity ignored as a separate view & RGCN relation branch + GAT behaviour-similarity branch & TwiBot-22 & Accuracy 89.48$\pm$0.07; macro-F1 78.11$\pm$0.14 & Auxiliary view helps conditionally; accuracy conceals imbalance & Conditionally active branch; large accuracy--macro-F1 gap \\
+\addlinespace
+\cite{zhang2025plos} Zhang 2025 (PLoS ONE) & Manual identification inefficient; no systematic behavioural feature set & Behavioural features + OOB selection + random forest & 35,492 labelled points (Bot Repository) & Accuracy, P/R/F1; feature importance & Compact behavioural features are effective and interpretable & RF only; stale repository data; no cross-dataset test \\
+\addlinespace
+\cite{wangtang2026} Wang 2026 & Label scarcity and edge deficiency in synthetic graphs & Improves Chung-Lu and RCMH+diffusion; sociological edge completion & TwiBot-22, TwiBot-20 & F1 (0.7051 with edge completion) & Edge completion improves synthetic graph quality & Synthetic setting; low absolute F1; graph-dependent \\
+\addlinespace
+\cite{giroux2025} Giroux 2025 & Detectors disagree; no uncertainty measure & Bayesian neural network; BLOC features; 70/15/15 split & Bot Repository datasets & AUC, P/R/F1, calibration & Account-level uncertainty enables targeted intervention & BNN cost; label noise; no Fediverse; no human study \\
+\addlinespace
+\cite{ngcarley2025} Ng \& Carley 2025 & Ad hoc, event-specific bot definitions & First-principles definition; linguistic and structural comparison & $\sim$200M users across seven events (Twitter) & Comparative statistics & Bots differ in automatable cues and star-like structure & Twitter-only; Botometer labels; English-centric \\
+\bottomrule
+\end{tabularx}
+\end{table*}

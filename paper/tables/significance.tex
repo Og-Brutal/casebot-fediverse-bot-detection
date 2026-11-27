@@ -1,0 +1,19 @@
+\begin{table}[!t]
+\centering
+\caption{Paired comparison of CASE-Bot against each approach: mean difference over 25 folds, Nadeau--Bengio corrected $t$-test $p$, folds won, and McNemar's exact test (median $p$ over repeats).}
+\label{tab:sig}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+vs. & $\Delta$Acc (pp) & $p_{t}$ & wins/25 & $\Delta$AUC & $p_{\text{McN}}$ \\
+\midrule
+Logistic Regression & +11.29 & $<$0.001 & 25 & +0.0950 & $<$0.001 \\
+Random Forest & +14.35 & $<$0.001 & 25 & +0.0827 & $<$0.001 \\
+Bot-DenseNet & +10.12 & $<$0.001 & 25 & +0.0797 & $<$0.001 \\
+MLP & +9.88 & $<$0.001 & 25 & +0.0770 & $<$0.001 \\
+XGBoost, full (base) & +1.48 & $<$0.001 & 25 & +0.0041 & $<$0.001 \\
+XGBoost, metadata (base) & +0.69 & 0.004 & 24 & +0.0039 & 0.001 \\
+\bottomrule
+\end{tabular}
+\end{table}
