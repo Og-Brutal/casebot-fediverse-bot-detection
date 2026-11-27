@@ -1,0 +1,44 @@
+n = 12100 class counts: [3326, 2862, 4912, 1000]
+[4c] LR            r0 f0 acc=0.8740 f1w=0.8734 (0.1s)
+[4c] LR            r0 f1 acc=0.8744 f1w=0.8731 (0.1s)
+[4c] LR            r0 f2 acc=0.8715 f1w=0.8704 (0.1s)
+[4c] LR            r0 f3 acc=0.8719 f1w=0.8711 (0.1s)
+[4c] LR            r0 f4 acc=0.8744 f1w=0.8735 (0.1s)
+[4c] RF            r0 f0 acc=0.7620 f1w=0.7411 (0.2s)
+[4c] RF            r0 f1 acc=0.7690 f1w=0.7469 (0.2s)
+[4c] RF            r0 f2 acc=0.7657 f1w=0.7444 (0.2s)
+[4c] RF            r0 f3 acc=0.7669 f1w=0.7466 (0.2s)
+[4c] RF            r0 f4 acc=0.7674 f1w=0.7457 (0.2s)
+[4c] Bot-DenseNet  r0 f0 acc=0.8909 f1w=0.8907 (3.3s)
+[4c] Bot-DenseNet  r0 f1 acc=0.9025 f1w=0.9020 (0.7s)
+[4c] Bot-DenseNet  r0 f2 acc=0.9041 f1w=0.9038 (0.7s)
+[4c] Bot-DenseNet  r0 f3 acc=0.9087 f1w=0.9085 (0.7s)
+[4c] Bot-DenseNet  r0 f4 acc=0.9045 f1w=0.9043 (0.7s)
+[4c] MLP           r0 f0 acc=0.9273 f1w=0.9274 (3.3s)
+[4c] MLP           r0 f1 acc=0.9289 f1w=0.9288 (4.0s)
+[4c] MLP           r0 f2 acc=0.9364 f1w=0.9364 (2.1s)
+[4c] MLP           r0 f3 acc=0.9306 f1w=0.9308 (1.8s)
+[4c] MLP           r0 f4 acc=0.9277 f1w=0.9279 (4.5s)
+[4c] BASE-XGB-meta r0 f0 acc=0.9628 f1w=0.9629 (0.3s)
+[4c] BASE-XGB-meta r0 f1 acc=0.9595 f1w=0.9595 (0.2s)
+[4c] BASE-XGB-meta r0 f2 acc=0.9636 f1w=0.9637 (0.2s)
+[4c] BASE-XGB-meta r0 f3 acc=0.9587 f1w=0.9589 (0.2s)
+[4c] BASE-XGB-meta r0 f4 acc=0.9632 f1w=0.9633 (0.2s)
+n = 12100 class counts: [3326, 2862, 4912, 1000]
+n = 12100 class counts: [3326, 2862, 4912, 1000]
+n = 12100 class counts: [3326, 2862, 4912, 1000]
+[4c] PROPOSED      r0 f1 acc=0.9583 f1w=0.9583 (132.5s)
+[4c] PROPOSED      r0 f2 acc=0.9682 f1w=0.9682 (135.7s)
+[4c] PROPOSED      r0 f0 acc=0.9665 f1w=0.9666 (137.9s)
+n = 12100 class counts: [3326, 2862, 4912, 1000]
+n = 12100 class counts: [3326, 2862, 4912, 1000]
+[4c] PROPOSED      r0 f3 acc=0.9612 f1w=0.9613 (127.2s)
+[4c] PROPOSED      r0 f4 acc=0.9649 f1w=0.9650 (129.0s)
+               accuracy  f1_weighted  log_loss
+approach                                      
+BASE-XGB-meta    0.9616       0.9617    0.1101
+Bot-DenseNet     0.9021       0.9019    0.2534
+LR               0.8732       0.8723    0.3460
+MLP              0.9302       0.9303    0.2074
+PROPOSED         0.9638       0.9639    0.1091
+RF               0.7662       0.7449    0.6869
