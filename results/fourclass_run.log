@@ -1,0 +1,10 @@
+n = 14491 class counts: [5717, 2862, 4912, 1000]
+n = 14491 class counts: [5717, 2862, 4912, 1000]
+n = 14491 class counts: [5717, 2862, 4912, 1000]
+[4c] PROPOSED      r0 f1 acc=0.9700 f1w=0.9701 (174.9s)
+[4c] PROPOSED      r0 f2 acc=0.9679 f1w=0.9679 (176.6s)
+[4c] PROPOSED      r0 f0 acc=0.9669 f1w=0.9670 (177.6s)
+n = 14491 class counts: [5717, 2862, 4912, 1000]
+n = 14491 class counts: [5717, 2862, 4912, 1000]
+[4c] PROPOSED      r0 f3 acc=0.9714 f1w=0.9714 (124.7s)
+[4c] PROPOSED      r0 f4 acc=0.9669 f1w=0.9670 (127.6s)
