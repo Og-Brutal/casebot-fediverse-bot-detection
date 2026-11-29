@@ -31,25 +31,25 @@ Faisalabad, Punjab, Pakistan}
 \maketitle
 
 \begin{abstract}
-Automated accounts are now a routine presence on decentralised platforms such as
-Mastodon, where moderation is left to the volunteers who run each server. The first
-bot study on Mastodon trained an XGBoost classifier with default settings and reported
-97.39\% accuracy on a four-class task that merges Mastodon accounts with Twitter bots.
-That work left several questions open: whether a tuned or ensembled model would do
-better, whether its probabilities can be trusted, whether its gains survive a
-significance test, and whether text embeddings help at all. We present \casebot{}, a
-stacked ensemble in which each embedding is first reduced to a single out-of-fold
-probe score, three gradient-boosted learners are trained on these scores and the
-account metadata, and a logistic meta-learner combines and calibrates their outputs.
-All experiments use the official public release of 5{,}105 labelled Mastodon accounts
-and $5\times5$ repeated stratified cross-validation, with every model evaluated on the
-same folds. \casebot{} reaches 93.69\% accuracy against 93.00\% for the re-implemented
-base model ($p=0.004$, better on 24 of 25 folds), raises ROC-AUC from 0.9770 to 0.9809
-and lowers log-loss from 0.190 to 0.173 at an expected calibration error of 0.017. Its
-advantage persists under prevalence shift, leave-one-language-out testing and
-de-duplication. Combined with SHAP explanations, a two-threshold triage rule lets
-moderators review 35.0\% of accounts instead of 45.3\% while automatic decisions stay
-near 99\% accurate.
+Automated accounts have become a normal part of decentralised platforms like Mastodon,
+where moderation falls to whoever volunteers to run each server. The first bot study on
+Mastodon used an XGBoost classifier with its default settings and reported 97.39\%
+accuracy on a four-class task that mixes Mastodon accounts with Twitter bots. Several
+things were left unanswered: would a tuned or ensembled model do better, can its
+probabilities be trusted, do its gains hold up under a significance test, and do text
+embeddings help at all? We introduce \casebot{}, a stacked ensemble in which every
+embedding is first boiled down to a single out-of-fold probe score; three
+gradient-boosted learners are then trained on these scores together with the account
+metadata, and a logistic meta-learner merges and calibrates what they produce. Every
+experiment uses the official public release of 5{,}105 labelled Mastodon accounts and
+$5\times5$ repeated stratified cross-validation, and all models are scored on the same
+folds. \casebot{} reaches 93.69\% accuracy, compared with 93.00\% for our
+re-implementation of the base model ($p=0.004$, better on 24 of 25 folds). It lifts
+ROC-AUC from 0.9770 to 0.9809 and brings log-loss down from 0.190 to 0.173, with an
+expected calibration error of 0.017. The advantage holds under prevalence shift,
+leave-one-language-out testing and de-duplication. Paired with SHAP explanations, a
+two-threshold triage rule means moderators only have to look at 35.0\% of accounts
+rather than 45.3\%, while the automatic decisions stay close to 99\% accurate.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -60,232 +60,237 @@ social bot detection, Fediverse, Mastodon, stacked ensemble, gradient boosting, 
 \section{Introduction}
 \label{sec:intro}
 
-Social bots are accounts whose activity is driven, fully or partly, by software. Some
-are harmless: they post weather reports, mirror news feeds or announce software
-releases. Others amplify misinformation, inflate follower counts or flood
-conversations with spam. For more than a decade, research on detecting them has
-centred on Twitter, largely because its data used to be easy to collect. The
-platform landscape has since changed. After the restrictions on the Twitter API and the
-change of ownership in 2022, many users moved to Mastodon and, later, to Bluesky.
-Mastodon belongs to the Fediverse, a network of independently run servers (instances)
-that exchange posts through the ActivityPub protocol. No central company moderates
-it. Each instance is looked after by its own administrators, often unpaid volunteers,
-who see only the part of the network that federates with their server. A detector that
-works on a single central database does not transfer naturally to this setting.
+A social bot is an account run wholly or partly by software. Plenty of them do no harm:
+they post the weather, mirror a news feed or announce new software versions. Others
+push misinformation, pad follower counts or bury conversations under spam. For more than
+ten years, detection research has mostly looked at Twitter, in large part because its
+data was once easy to get. That is no longer the world we live in. Once the Twitter API
+was locked down and the company changed hands in 2022, many users left for Mastodon
+and, later on, Bluesky. Mastodon is part of the Fediverse, a network of independently
+run servers (instances) that share posts over the ActivityPub protocol. There is no
+central company doing the moderation. Every instance has its own administrators, who are
+often unpaid volunteers and who only see the slice of the network that federates with
+their server. A detector designed around one central database does not carry over
+easily to this kind of setting.
 
-Moreno et al.~\cite{moreno2026} published the first study of bot detection on
-Mastodon. They collected 637{,}251 accounts from trending topics, used the
-self-declared ``bot'' flag as label, designed features that map across Twitter,
-Mastodon and Bluesky, and trained an XGBoost classifier with default
-hyperparameters. Their headline result is 97.39\% accuracy on a four-class task that
-combines Mastodon accounts with the Cresci-2017 Twitter collection~\cite{cresci2017}.
-For a small instance the practical question is narrower. An administrator wants to know
-which local accounts are likely automated, how sure the model is, and why it flagged a
-given account. A false positive can silence a real person, so the probability behind a
-decision matters as much as the label. This calls for a detector that is both
-stronger and better calibrated than a default XGBoost model.
+Moreno et al.~\cite{moreno2026} were the first to study bot detection on Mastodon. They
+gathered 637{,}251 accounts from trending topics, took the self-declared ``bot'' flag as
+the label, built features that work across Twitter, Mastodon and Bluesky, and trained
+an XGBoost classifier with default hyperparameters. Their best-known number is 97.39\%
+accuracy on a four-class task that pairs Mastodon accounts with the Cresci-2017 Twitter
+collection~\cite{cresci2017}. For someone running a small instance, though, the question
+is more specific. They want to know which local accounts are probably automated, how
+confident the model is, and why a particular account got flagged. A false positive can
+silence a real person, so the probability behind a decision counts just as much as the
+label itself. What is needed, then, is a detector that is both stronger and better
+calibrated than a default XGBoost model.
 
-The methods reviewed in Section~\ref{sec:lit} fall short on several of these points.
-The base paper uses a single model with library defaults and evaluates it on one split
-or one round of cross-validation, without a paired significance test. It does not
-report calibration. It also leaves an awkward result unexplained: adding 1{,}536
-dimensions of multilingual BERT embeddings to the metadata does not improve XGBoost,
-so the role of text in Fediverse bot detection remains unsettled. Most other recent
-work is built on Twitter benchmarks and relies on follow graphs or post timelines,
-which the public Mastodon release does not contain.
+The methods we review in Section~\ref{sec:lit} come up short on several of these fronts.
+The base paper relies on one model with library defaults and tests it on a single split
+or a single round of cross-validation, with no paired significance test. Calibration is
+not reported. It also leaves an odd result unexplained: adding 1{,}536 dimensions of
+multilingual BERT embeddings to the metadata does not make XGBoost any better, so it is
+still unclear what role text plays in Fediverse bot detection. Most other recent work
+is built on Twitter benchmarks and depends on follow graphs or post timelines, neither
+of which is in the public Mastodon release.
 
-This study has four objectives. (O1) Re-implement the base paper and its baselines on
-the public data under a shared, repeated protocol. (O2) Design a detector that beats the
-base model on accuracy and ranking quality while producing calibrated probabilities.
-(O3) Test whether any improvement is statistically reliable and robust to shifts in bot
-prevalence, language and duplicate accounts. (O4) Turn the model output into something a
-moderator can act on. To meet these objectives we propose \casebot{} (Calibrated
-Stacked Ensemble for Bots). It keeps the metadata as the main input, compresses each
-embedding into one out-of-fold probe score, trains three different gradient-boosted
-learners, and lets a logistic meta-learner combine them into a calibrated probability.
-TreeSHAP explanations and a two-threshold review rule complete the system.
+We set ourselves four objectives. (O1) Re-implement the base paper and its baselines on
+the public data under one shared, repeated protocol. (O2) Build a detector that beats
+the base model on accuracy and ranking quality and also gives calibrated probabilities.
+(O3) Check whether any improvement is statistically reliable and whether it survives
+changes in bot prevalence, language and duplicate accounts. (O4) Turn the model's output
+into something a moderator can actually act on. With these in mind we propose \casebot{}
+(Calibrated Stacked Ensemble for Bots). Metadata stays the main input. Each embedding is
+squeezed into one out-of-fold probe score, three different gradient-boosted learners are
+trained, and a logistic meta-learner blends them into a calibrated probability. TreeSHAP
+explanations and a two-threshold review rule round out the system.
 
-The main contributions are the following.
+Our main contributions are:
 \begin{itemize}
 \item A faithful re-implementation of the base XGBoost model and five baselines on the
 official 5{,}105-account release, all evaluated on the same 25 folds.
-\item \casebot{}, which improves accuracy from 93.00\% to 93.69\% ($p=0.004$, 24/25
+\item \casebot{}, which raises accuracy from 93.00\% to 93.69\% ($p=0.004$, 24/25
 folds) and ROC-AUC from 0.9770 to 0.9809 ($p<0.001$, 25/25 folds).
-\item Better probability estimates: log-loss falls by 0.017 on all 25 folds and the
-expected calibration error is 0.017, against 0.042 for a single tuned LightGBM.
-\item A robustness study covering prevalence shift, leave-one-language-out testing,
+\item Better probability estimates: log-loss drops by 0.017 on all 25 folds, and the
+expected calibration error is 0.017, compared with 0.042 for a single tuned LightGBM.
+\item A robustness study that covers prevalence shift, leave-one-language-out testing,
 de-duplication and a rebuilt four-class task (96.93\% vs.\ 96.64\%, $p=0.002$).
-\item SHAP-based explanations and a triage policy that cuts the share of accounts sent
-to moderators from 45.3\% to 35.0\%.
+\item SHAP-based explanations and a triage policy that lowers the share of accounts
+passed to moderators from 45.3\% to 35.0\%.
 \end{itemize}
 
-The rest of the paper is organised as follows. Section~\ref{sec:lit} reviews related
-work and identifies the research gap. Section~\ref{sec:method} describes \casebot{},
-and Section~\ref{sec:setup} the experimental setup. Section~\ref{sec:results} reports
-the results, which Section~\ref{sec:discussion} discusses. Section~\ref{sec:limits}
-covers limitations and future work, and Section~\ref{sec:conclusion} concludes.
+The paper is laid out as follows. Section~\ref{sec:lit} reviews related work and pins
+down the research gap. Section~\ref{sec:method} describes \casebot{}, and
+Section~\ref{sec:setup} the experimental setup. Results are given in
+Section~\ref{sec:results} and discussed in Section~\ref{sec:discussion}.
+Section~\ref{sec:limits} deals with limitations and future work, and
+Section~\ref{sec:conclusion} concludes.
 
 % ===========================================================================
 \section{Literature Review and Related Work}
 \label{sec:lit}
 
-We reviewed twenty journal articles published in 2025 and 2026, together with the base
-paper. For each study we note the problem it addresses, its method and data, how it was
-evaluated, what it found and where it falls short. The articles are grouped into five
-themes; Tables~\ref{tab:comparisonA} and~\ref{tab:comparisonB} summarise them side by
-side.
+We went through twenty journal articles from 2025 and 2026, plus the base paper. For
+each one we record the problem it tackles, its method and data, how it was evaluated,
+what it found, and where it falls short. We group the articles into five themes, and
+Tables~\ref{tab:comparisonA} and~\ref{tab:comparisonB} put them side by side.
 
 \subsection{Reviews and Methodological Critiques}
-Alkathiri and Slhoub~\cite{alkathiri2025} carried out a systematic review following
-Kitchenham's guidelines over four databases and studies from 2010 to 2024. Their
-synthesis is qualitative. They conclude that data quality, generalisation to new bots,
-class imbalance and resistance to adversarial bots are still open problems. The search
-ends in mid-2024 and no meta-analysis or experiment backs the conclusions. Cresci et
-al.~\cite{cresci2025} take a more critical stance. Drawing on earlier studies as
-examples, they argue that much bot research suffers from biased datasets, inflated
-claims and results that cannot be reconciled with each other, and they call for more
-careful and responsible methods. Their argument is conceptual; they do not turn the
-recommendations into a concrete protocol. Meng et al.~\cite{meng2026} review detection
-methods used in communication research and propose a typology along three dimensions.
-They then compare rule-based, supervised, unsupervised and LLM-based detectors on a
-Bluesky set of 4{,}071 bots and 6{,}386 humans. No method wins everywhere, LLM-based
-detection is expensive, and the authors recommend combining methods. The study covers
-one platform with constructed labels and does not include Mastodon.
+Alkathiri and Slhoub~\cite{alkathiri2025} ran a systematic review based on Kitchenham's
+guidelines, covering four databases and studies from 2010 to 2024. The synthesis is
+qualitative. In their view, data quality, generalisation to new bots, class imbalance
+and robustness against adversarial bots remain unsolved. The search stops in mid-2024,
+and there is no meta-analysis or experiment behind the conclusions. Cresci et
+al.~\cite{cresci2025} are more critical. Using earlier studies as examples, they argue
+that a lot of bot research is held back by biased datasets, overstated claims and
+results that contradict one another, and they ask for more careful and responsible
+methods. The argument stays at the conceptual level; the recommendations are never
+turned into a concrete protocol. Meng et al.~\cite{meng2026} survey detection methods
+used in communication research and suggest a three-dimensional typology. They go on to
+compare rule-based, supervised, unsupervised and LLM-based detectors on a Bluesky set
+of 4{,}071 bots and 6{,}386 humans. No single method wins across the board, LLM-based
+detection is costly, and the authors advise combining methods. Only one platform is
+covered, the labels are constructed, and Mastodon is not included.
 
 \subsection{Explainability and Feature Transparency}
-Lopez-Joya et al.~\cite{lopez2025} examine bots powered by generative AI. They propose
-a new taxonomy and apply explainable AI and data mining to profile measures from
-TwiBot-20/22, Cresci-15/17 and Botometer data. Profile features turn out to explain
-many misclassifications, and the taxonomy reduces overlap between classes. The work is
-a review with analysis rather than a new benchmark, and labelled generative bots are
-still rare. In a follow-up study~\cite{lopez2026}, the same group combines mutual
-information, random-forest importance and SHAP to sort features into universal, common
-and dataset-specific ones, and tests classical classifiers across TwiBot-22, TwiBot-20
-and Cresci-15/17 with accuracy, F1 and ROC-AUC. Metadata alone can match the state of
-the art while remaining interpretable, although generalisation across datasets is
-uneven. Graph and raw-text signals are left out. L\'opez Razo et al.~\cite{razo2026}
-compare a neural network, SVM, random forest and XGBoost on a balanced subset of 1{,}000
-TwiBot-22 accounts using five-fold stratified cross-validation. The neural network
-reaches $95.6\pm0.6\%$ accuracy. With only one small, balanced sample, the figure says
-little about performance at realistic bot prevalence. Ng et al.~\cite{fate2026} look at
-detection from an ethical angle. Their FATe framework covers fairness, accountability
-and transparency, and their audit of datasets and user experience shows that false
-positives can seriously harm legitimate users. The study is preliminary and proposes no
-fairness metric or mitigation.
+Lopez-Joya et al.~\cite{lopez2025} look at bots driven by generative AI. They put
+forward a new taxonomy and use explainable AI and data mining on profile measures from
+TwiBot-20/22, Cresci-15/17 and Botometer data. It turns out that profile features
+account for many of the misclassifications, and the taxonomy reduces the overlap
+between classes. The work is a review with some analysis rather than a new benchmark,
+and labelled generative bots are still scarce. In a follow-up~\cite{lopez2026}, the
+same group combines mutual information, random-forest importance and SHAP to split
+features into universal, common and dataset-specific groups, and tests classical
+classifiers on TwiBot-22, TwiBot-20 and Cresci-15/17 using accuracy, F1 and ROC-AUC.
+Metadata on its own can match the state of the art and stay interpretable, though
+generalisation from one dataset to another is patchy. Graph and raw-text signals are
+not considered. L\'opez Razo et al.~\cite{razo2026} compare a neural network, SVM,
+random forest and XGBoost on a balanced subset of 1{,}000 TwiBot-22 accounts with
+five-fold stratified cross-validation. The neural network gets $95.6\pm0.6\%$ accuracy.
+Since it comes from one small, balanced sample, that number tells us little about how
+the model would do at a realistic bot prevalence. Ng et al.~\cite{fate2026} approach
+detection from an ethical point of view. Their FATe framework covers fairness,
+accountability and transparency, and their audit of datasets and user experience shows
+that false positives can do real damage to legitimate users. The study is early-stage
+and offers no fairness metric or mitigation.
 
 \subsection{Transformer, Transfer and LLM-Era Detection}
-BotSSCL by Akhtar et al.~\cite{akhtar2025} learns account representations through
-self-supervised contrastive learning. On two public benchmarks, including TwiBot-20, it
-raises F1 by six to eight points and resists simple evasion attempts. It is evaluated
-only on Twitter, pre-training is costly, and calibration is not considered. Duan et
-al.\ address bots driven by large language models in two papers. BotDMM~\cite{botdmm2026}
-uses two channels, an LSTM over text and a dynamic graph convolution over abstract
-meaning representations, with an orthogonality constraint between them. It is tested on
-BotSim-24 (2{,}907 accounts, 1{,}000 bots) and TwiBot-20, where temporal multimodal
-modelling outperforms static baselines. LLM-BotGuard~\cite{llmbotguard2025} combines
-pattern features, a mixture of experts and GraphSAGE on Twitter/X benchmarks that include
-LLM-driven bots. Both models are complex, and both need graph and sequence data that the
-Fediverse release does not offer; BotDMM also relies partly on simulated bots. BotEvo by
-Zhang et al.~\cite{botevo2026} models how an account's behaviour evolves, weights posts,
-fuses modalities through a gate and applies two-stage risk thresholds. It reports F1 of
-96.46 on BotSim and 89.30 on TwiBot-20 against fourteen baselines, but the thresholds are
-tuned per dataset and longitudinal data is required. Ye et al.~\cite{lkd2026} use an LLM
-to summarise accounts and distil a graph neural network teacher into a lightweight
-language-model student. On Cresci-2015 and TwiBot-20 the graph-free student keeps most of
-the teacher's accuracy at much lower cost, also when labels are scarce or the graph is
-sparse. It still needs a teacher and is evaluated only on Twitter. Finally,
-BOT-InFUSED2~\cite{botinfused2026} stacks INSTRUCTOR, USE and DistilBERT embeddings with
-metadata in a deep network and adds domain adaptation. It reaches 97.3\% accuracy on X
-data from unseen reality-TV seasons, but within a single platform and topic area.
+Akhtar et al.'s BotSSCL~\cite{akhtar2025} learns account representations with
+self-supervised contrastive learning. On two public benchmarks, TwiBot-20 among them,
+it improves F1 by six to eight points and holds up against simple evasion attempts. It
+is only tested on Twitter, pre-training is expensive, and calibration is not looked at.
+Duan et al.\ tackle bots run by large language models in two papers.
+BotDMM~\cite{botdmm2026} has two channels, an LSTM over text and a dynamic graph
+convolution over abstract meaning representations, with an orthogonality constraint
+linking them. It is evaluated on BotSim-24 (2{,}907 accounts, 1{,}000 bots) and
+TwiBot-20, where temporal multimodal modelling beats static baselines.
+LLM-BotGuard~\cite{llmbotguard2025} brings together pattern features, a mixture of
+experts and GraphSAGE on Twitter/X benchmarks that contain LLM-driven bots. Both models
+are complicated, and both need graph and sequence data that the Fediverse release does
+not provide; BotDMM also leans partly on simulated bots. Zhang et al.'s
+BotEvo~\cite{botevo2026} models how an account's behaviour changes over time, weights
+posts, fuses modalities through a gate and uses two-stage risk thresholds. It reports
+an F1 of 96.46 on BotSim and 89.30 on TwiBot-20 against fourteen baselines, but the
+thresholds are tuned for each dataset and longitudinal data is needed. Ye et
+al.~\cite{lkd2026} have an LLM summarise accounts and then distil a graph neural network
+teacher into a lightweight language-model student. On Cresci-2015 and TwiBot-20 the
+student, which needs no graph, keeps most of the teacher's accuracy at a far lower
+cost, even when labels are scarce or the graph is sparse. It still requires a teacher,
+and it is only tested on Twitter. Lastly, BOT-InFUSED2~\cite{botinfused2026} stacks
+INSTRUCTOR, USE and DistilBERT embeddings with metadata in a deep network and adds
+domain adaptation. It hits 97.3\% accuracy on X data from reality-TV seasons it had not
+seen, but this is within one platform and one topic area.
 
 \subsection{Graph, Fusion and Coordinated Behaviour}
-CB-MTE~\cite{cbmte2025} fuses metadata portraits, DistilBERT text features and community
-graph embeddings, projects them with manifold learning and classifies with CatBoost. On
-TwiBot-22 it outperforms mainstream detectors, though no cross-domain test is reported and
-the interaction graph is required. Luo and Jin~\cite{mmhgt2025} split social ties into
-following and follower graphs and process them with a heterogeneous graph transformer that
-also fuses content. Results on Cresci-15 and TwiBot-20 support this decomposition, again
-on Twitter data with a complete graph. Song et al.~\cite{dualgnn2026} add an auxiliary
-behaviour-similarity graph, processed by a GAT, to a relational GCN branch. On TwiBot-22
-they report $89.48\pm0.07\%$ accuracy but only $78.11\pm0.14\%$ macro-F1; the extra
-branch helps only under certain conditions, and the gap between the two metrics shows how
-accuracy can hide poor minority-class performance. Zhang et al.~\cite{zhang2025plos}
-engineer a compact set of behavioural features, select them with out-of-bag error and
-train a random forest on 35{,}492 labelled accounts from the Bot Repository. The model is
-effective and easy to interpret, although the data is dated and only one classifier and
-one dataset are tested. Wang and Tang~\cite{wangtang2026} study the case where graph edges
-are missing. They improve the Chung--Lu model and a random-walk diffusion method with
-sociologically motivated edge completion on TwiBot-22 and TwiBot-20. Edge completion
-raises F1 to 0.7051, which is still low in absolute terms and obtained on synthetic
-graphs.
+CB-MTE~\cite{cbmte2025} merges metadata portraits, DistilBERT text features and
+community graph embeddings, projects them with manifold learning and classifies them
+with CatBoost. It beats mainstream detectors on TwiBot-22, although there is no
+cross-domain test and the interaction graph is required. Luo and Jin~\cite{mmhgt2025}
+separate social ties into following and follower graphs and feed them to a
+heterogeneous graph transformer that also fuses content. Their results on Cresci-15 and
+TwiBot-20 back up this split, once more on Twitter data with a full graph. Song et
+al.~\cite{dualgnn2026} add a behaviour-similarity graph, handled by a GAT, alongside a
+relational GCN branch. They report $89.48\pm0.07\%$ accuracy on TwiBot-22 but only
+$78.11\pm0.14\%$ macro-F1. The extra branch only helps in some conditions, and the gap
+between the two metrics is a good example of how accuracy can mask weak minority-class
+performance. Zhang et al.~\cite{zhang2025plos} hand-craft a compact set of behavioural
+features, pick among them using out-of-bag error and train a random forest on 35{,}492
+labelled accounts from the Bot Repository. The model works well and is easy to
+interpret, but the data is old and only one classifier and one dataset are tried. Wang
+and Tang~\cite{wangtang2026} consider what happens when graph edges are missing. They
+extend the Chung--Lu model and a random-walk diffusion method with edge completion
+grounded in sociology, on TwiBot-22 and TwiBot-20. Edge completion pushes F1 to 0.7051,
+which is still low in absolute terms and was measured on synthetic graphs.
 
 \subsection{Generalisation, Uncertainty and Cross-Platform Evidence}
-Giroux et al.~\cite{giroux2025} start from the observation that different detectors often
-disagree on the same account. They train a Bayesian neural network on behavioural (BLOC)
-features from the Bot Repository with a 70/15/15 split and report AUC, precision, recall,
-F1 and calibration. The per-account uncertainty lets moderators target interventions at
-accounts the model is unsure about. Bayesian inference is costly, label noise remains, and
-neither the Fediverse nor a user study is covered. Ng and Carley~\cite{ngcarley2025}
-compare bots and humans across roughly 200 million Twitter users from seven events, based
-on a first-principles definition of a bot. Bots differ from humans in easily automated
-linguistic cues and in star-shaped interaction structure. The labels come from Botometer
-and the analysis is mostly English and Twitter only.
+Giroux et al.~\cite{giroux2025} begin from the fact that different detectors often
+disagree about the same account. They train a Bayesian neural network on behavioural
+(BLOC) features from the Bot Repository with a 70/15/15 split and report AUC,
+precision, recall, F1 and calibration. Having an uncertainty value for each account
+lets moderators focus on the accounts the model is unsure about. Bayesian inference is
+expensive, label noise is still present, and neither the Fediverse nor a user study is
+included. Ng and Carley~\cite{ngcarley2025} compare bots and humans across about 200
+million Twitter users from seven events, starting from a first-principles definition of
+a bot. Bots stand apart from humans in linguistic cues that are easy to automate and in
+star-shaped interaction patterns. The labels come from Botometer, and the analysis is
+mostly in English and limited to Twitter.
 
 \subsection{Comparative Analysis}
-Read together, Tables~\ref{tab:comparisonA} and~\ref{tab:comparisonB} show a field that
-agrees on its problems more than on its solutions. The three reviews~\cite{alkathiri2025,
-cresci2025,meng2026} all point to weak generalisation and evaluation practice, yet most
-empirical papers still report a single accuracy or F1 value, often on balanced samples
-such as the 1{,}000 accounts of~\cite{razo2026}. Only Giroux et al.~\cite{giroux2025}
-measure calibration, and none of the studies applies a paired significance test over
-repeated resampling.
+Looking across Tables~\ref{tab:comparisonA} and~\ref{tab:comparisonB}, the field seems
+to agree more about what its problems are than about how to solve them. All three
+reviews~\cite{alkathiri2025,cresci2025,meng2026} point to weak generalisation and
+evaluation practice, and yet most empirical papers still report one accuracy or F1
+figure, frequently on balanced samples like the 1{,}000 accounts in~\cite{razo2026}.
+Giroux et al.~\cite{giroux2025} are the only ones who measure calibration, and no study
+runs a paired significance test over repeated resampling.
 
-There is also a clear split in method. Graph and temporal models~\cite{botdmm2026,
-llmbotguard2025,cbmte2025,mmhgt2025,dualgnn2026,wangtang2026} achieve strong results, but
-each assumes access to follow graphs, interaction networks or post sequences. On a
-federated platform an administrator rarely has this full picture, and the public Mastodon
-release contains none of it. Feature-based studies~\cite{lopez2026,zhang2025plos} reach a
-different conclusion that is more useful here: well-chosen metadata performs close to the
-state of the art and stays interpretable. This matches the base paper's own ablation, in
-which a metadata-only XGBoost equals the variants with embeddings~\cite{moreno2026}.
+The methods also fall into two clear camps. Graph and temporal
+models~\cite{botdmm2026,llmbotguard2025,cbmte2025,mmhgt2025,dualgnn2026,wangtang2026}
+get strong results, but every one of them assumes access to follow graphs, interaction
+networks or post sequences. On a federated platform, an administrator seldom has that
+complete view, and the public Mastodon release has none of it. Feature-based
+studies~\cite{lopez2026,zhang2025plos} come to a different conclusion, one that is more
+useful for us: carefully chosen metadata gets close to the state of the art and remains
+interpretable. This lines up with the base paper's own ablation, where a metadata-only
+XGBoost does as well as the variants with embeddings~\cite{moreno2026}.
 
 The transformer and transfer studies~\cite{akhtar2025,lkd2026,botinfused2026} show that
-text representations help when they are learned or fine-tuned for the task. What remains
-unclear is how fixed, high-dimensional embeddings should be combined with tabular
-metadata in a tree model. Finally, platform coverage is narrow. Nearly all studies use
-Twitter/X benchmarks; Meng et al.~\cite{meng2026} use Bluesky, and only the base
-paper~\cite{moreno2026} studies Mastodon. The ethical analysis of~\cite{fate2026} adds a
-practical constraint: since false positives hurt real users, a detector should support a
-human decision rather than replace it.
+text representations are helpful when they are learned or fine-tuned for the task. What
+is still not clear is how fixed, high-dimensional embeddings should be mixed with
+tabular metadata in a tree model. Platform coverage is also thin. Almost every study
+uses Twitter/X benchmarks; Meng et al.~\cite{meng2026} use Bluesky, and the base
+paper~\cite{moreno2026} is the only one that looks at Mastodon. The ethical analysis
+in~\cite{fate2026} adds a practical requirement: because false positives hurt real
+users, a detector should help a human make the decision, not make it for them.
 
 \input{tables/literature_A}
 \input{tables/literature_B}
 
 \subsection{Research Gap}
-The gap this paper addresses has four parts. First, the only Fediverse study relies on a
-default, untuned XGBoost model, and no tuned or ensemble alternative has been tested on
-Mastodon data. Second, multilingual embeddings are appended to the metadata in raw form;
-on the public release this actually lowers XGBoost accuracy (92.21\% vs.\ 93.00\% with
-metadata only), so it is still unknown whether text can add value and in what form.
-Third, existing work reports neither calibration, nor paired significance tests, nor
-repeated cross-validation, so neither the reliability of the probabilities nor the
-stability of the gains is known. Fourth, no study turns detector output into support for
-the volunteer moderators who make the final decision on a federated server.
+The gap we address has four parts. First, the only Fediverse study uses a default,
+untuned XGBoost model, and nobody has tried a tuned or ensemble alternative on Mastodon
+data. Second, multilingual embeddings are tacked onto the metadata in raw form; on the
+public release this actually hurts XGBoost accuracy (92.21\% vs.\ 93.00\% with metadata
+only), so we still do not know whether text can add value, or in what form. Third,
+existing work reports neither calibration, nor paired significance tests, nor repeated
+cross-validation, so we cannot tell how reliable the probabilities are or how stable the
+gains are. Fourth, no study turns detector output into support for the volunteer
+moderators who have the final say on a federated server.
 
 % ===========================================================================
 \section{Proposed Methodology}
 \label{sec:method}
 
 \subsection{Overview}
-\casebot{} is a two-level stacked ensemble built around the account metadata. As
-Fig.~\ref{fig:framework} shows, it has four stages. Stage~1 builds a static view of each
-account from its metadata and language. Stage~2 turns the two embeddings and a
-nearest-neighbour model of the metadata into three probe scores, each computed out of
-fold. Stage~3 trains three gradient-boosted learners that differ in their inputs and tree
-structure. Stage~4 fits a logistic meta-learner on their out-of-fold logits; this step
-combines the learners and calibrates the final probability in one go. The output is then
-explained with TreeSHAP and passed through a triage rule. Algorithm~\ref{alg:casebot}
-gives the full training procedure for one outer fold.
+\casebot{} is a two-level stacked ensemble centred on the account metadata. It has four
+stages, shown in Fig.~\ref{fig:framework}. Stage~1 builds a static view of each account
+from its metadata and language. Stage~2 turns the two embeddings, plus a
+nearest-neighbour model of the metadata, into three probe scores, each computed out of
+fold. Stage~3 trains three gradient-boosted learners that differ in their inputs and in
+how they build trees. Stage~4 fits a logistic meta-learner on their out-of-fold logits,
+which combines the learners and calibrates the final probability in the same step.
+After that, the output is explained with TreeSHAP and run through a triage rule.
+Algorithm~\ref{alg:casebot} lists the full training procedure for one outer fold.
 
 \begin{figure*}[!t]
 \centering
@@ -302,7 +307,7 @@ gives the full training procedure for one outer fold.
 \node[data, text width=3.1cm] (d) {\textbf{Zenodo release}\\5{,}105 Mastodon accounts\\18 metadata + language\\2$\times$768-d mBERT};
 \node[prep, text width=2.9cm, right=6mm of d] (s) {\textbf{Stage 1: static view}\\metadata $\mathbf{x}^{m}$\\+ language one-hot $\mathbf{x}^{\ell}$};
 \node[probe, text width=3.3cm, below=6mm of s] (p) {\textbf{Stage 2: OOF probes}\\$\hat p^{\text{note}}$, $\hat p^{\text{post}}$ (L2-logistic)\\$\hat p^{\text{kNN}}$ (log-metadata)\\inner 5-fold, no self-label};
-\node[learn, text width=2.6cm, right=8mm of s, yshift=6mm] (l1) {LightGBM$_{\text{static}}$\\on $[\mathbf{x}^{m},\mathbf{x}^{\ell}]$};
+\node[learn, text width=2.6cm, right=13mm of s, yshift=6mm] (l1) {LightGBM$_{\text{static}}$\\on $[\mathbf{x}^{m},\mathbf{x}^{\ell}]$};
 \node[learn, text width=2.6cm, below=3mm of l1] (l2) {LightGBM$_{\text{aug}}$\\on $[\mathbf{x}^{m},\mathbf{x}^{\ell},\hat{\mathbf p}]$};
 \node[learn, text width=2.6cm, below=3mm of l2] (l3) {CatBoost$_{\text{aug}}$\\on $[\mathbf{x}^{m},\mathbf{x}^{\ell},\hat{\mathbf p}]$};
 \node[out, text width=2.8cm, right=8mm of l2] (m) {\textbf{Stage 4: meta-learner}\\L2-logistic on OOF\\logits $\Rightarrow$ calibrated $P(\text{bot})$};
@@ -310,14 +315,18 @@ gives the full training procedure for one outer fold.
 \node[above=1mm of l1, font=\scriptsize\bfseries] {Stage 3: heterogeneous level-0 learners};
 \draw[arr] (d) -- (s);
 \draw[arr] (d.south) |- (p.west);
-\draw[arr] (s.east) -- ++(3mm,0) |- (l1.west);
-\draw[arr] (s.east) -- ++(3mm,0) |- (l2.west);
-\draw[arr] (s.east) -- ++(3mm,0) |- (l3.west);
-\draw[arr] (p.east) -- ++(4.5mm,0) |- (l2.west);
-\draw[arr] (p.east) -- ++(4.5mm,0) |- (l3.west);
-\draw[arr] (l1.east) -- (m.west);
+% separate routing lanes: static view (outer lane) and probes (inner lane)
+\coordinate (bs) at ($(s.east)+(8mm,0)$);
+\coordinate (bp) at ($(s.east)+(4.5mm,0)$);
+\draw[thick] (s.east) -- (bs);
+\draw[arr] (bs) |- (l1.west);
+\draw[arr] (bs) |- ([yshift=2mm]l2.west);
+\draw[arr] (bs) |- ([yshift=2mm]l3.west);
+\draw[arr, preaction={draw=white, line width=3pt, -}] (p.east) -- (p.east -| bp) |- ([yshift=-2mm]l2.west);
+\draw[arr, preaction={draw=white, line width=3pt, -}] (p.east -| bp) |- ([yshift=-2mm]l3.west);
+\draw[arr] (l1.east) -- ([yshift=3mm]m.west);
 \draw[arr] (l2.east) -- (m.west);
-\draw[arr] (l3.east) -- (m.west);
+\draw[arr] (l3.east) -- ([yshift=-3mm]m.west);
 \draw[arr] (m) -- (o);
 \end{tikzpicture}}
 \caption{Proposed CASE-Bot framework. Every learned component (probes, level-0
@@ -328,20 +337,21 @@ out-of-fold prediction.}
 \end{figure*}
 
 \subsection{Dataset and Preparation}
-We use the official public release of the base paper on Zenodo~\cite{fedidataset}. It
-contains 5{,}105 labelled Mastodon accounts: 2{,}862 self-identified bots (56.1\%) and
-2{,}243 non-bots. Each account is described by 18 metadata features (Table~\ref{tab:features}),
-a language code, and two 768-dimensional embeddings produced by multilingual
-BERT~\cite{devlin2019}, one of the profile note and one averaged over recent posts. Our
-audit of the release showed that it differs from the data described in the paper. The
-637{,}251-account crawl, the 44{,}000-account balanced set and the four-class labels are not
-included. For this reason all binary experiments use the 5{,}105 released accounts. For the
-four-class experiment we rebuilt the paper's setting from the Cresci-2017
-collection~\cite{cresci2017}, which gives 14{,}491 accounts; its results appear in
-Table~\ref{tab:fourclass}. The release has no missing values. Following the base paper, we
-still apply median imputation and standardisation, fitted on the training part of each fold
-only. We found 55 rows with duplicated metadata. They are kept in the main experiments to
-stay close to the base protocol and removed in a separate robustness check.
+We work with the base paper's official public release on Zenodo~\cite{fedidataset}. It
+holds 5{,}105 labelled Mastodon accounts: 2{,}862 self-identified bots (56.1\%) and
+2{,}243 non-bots. Every account comes with 18 metadata features
+(Table~\ref{tab:features}), a language code, and two 768-dimensional embeddings from
+multilingual BERT~\cite{devlin2019}, one for the profile note and one averaged over
+recent posts. When we audited the release, we found that it does not match the data
+described in the paper. The 637{,}251-account crawl, the 44{,}000-account balanced set
+and the four-class labels are missing. That is why every binary experiment here uses the
+5{,}105 released accounts. For the four-class experiment we reconstructed the paper's
+setting from the Cresci-2017 collection~\cite{cresci2017}, which yields 14{,}491
+accounts; those results are in Table~\ref{tab:fourclass}. The release has no missing
+values. We still follow the base paper and apply median imputation and
+standardisation, fitted only on the training part of each fold. We came across 55 rows
+with duplicated metadata. To stay close to the base protocol we keep them in the main
+experiments, and we drop them in a separate robustness check.
 
 \begin{table}[!t]
 \centering
@@ -362,14 +372,15 @@ Embeddings (2) & 768-d mBERT of profile note; mean 768-d mBERT of recent posts \
 \end{table}
 
 \subsection{Stage 1: Static Feature View}
-The static view $\mathbf{s}_i$ of account $i$ in Eq.~\eqref{eq:static} joins two parts. The
-metadata vector $\mathbf{x}^{m}_i\in\mathbb{R}^{18}$ holds the seven username, four account
-and seven post-average features of Table~\ref{tab:features}. The language indicator
-$\mathbf{x}^{\ell}_i$ is a one-hot vector over the 12 most frequent language codes plus an
-``other'' category, giving 13 columns and 31 static features in total. The base model does
-not use the language field. We added it because Mastodon communities differ in their norms:
-how often people post, whether they use hashtags, and how common automated news or
-announcement accounts are. Language is a cheap proxy for these differences.
+The static view $\mathbf{s}_i$ of account $i$ in Eq.~\eqref{eq:static} is made of two
+parts. The metadata vector $\mathbf{x}^{m}_i\in\mathbb{R}^{18}$ contains the seven
+username, four account and seven post-average features from Table~\ref{tab:features}.
+The language indicator $\mathbf{x}^{\ell}_i$ is a one-hot vector over the 12 most common
+language codes plus an ``other'' bucket, which gives 13 columns and 31 static features
+overall. The base model ignores the language field. We put it in because Mastodon
+communities have different norms: how often people post, whether they use hashtags, and
+how many automated news or announcement accounts there are. Language is a cheap stand-in
+for these differences.
 \begin{equation}
 \mathbf{s}_i=\big[\mathbf{x}^{m}_i,\;\mathbf{x}^{\ell}_i\big],\qquad
 x^{\ell}_{i,j}=\mathbb{1}[\mathrm{lang}_i=\ell_j],\; j=1,\dots,13.
@@ -377,22 +388,22 @@ x^{\ell}_{i,j}=\mathbb{1}[\mathrm{lang}_i=\ell_j],\; j=1,\dots,13.
 \end{equation}
 
 \subsection{Stage 2: Out-of-Fold Embedding and Neighbourhood Probes}
-A tree ensemble chooses one feature per split. When 1{,}536 embedding columns are placed
-next to 18 metadata columns, most candidate splits fall on embedding dimensions that carry
-little signal individually, and the useful metadata splits are diluted. This explains why
-the base paper's full XGBoost model is \emph{worse} than its metadata-only model on the
-public data. Instead of feeding the raw vectors, \casebot{} trains a small supervised model
-on each modality and passes only its predicted probability to the next stage. For the
-embeddings this probe is the L2-regularised logistic regression of Eq.~\eqref{eq:probe}. The
-third probe applies a nearest-neighbour classifier to the metadata, which adds a local,
-similarity-based view that trees capture poorly.
+A tree ensemble picks one feature at each split. Put 1{,}536 embedding columns next to 18
+metadata columns, and most candidate splits end up on embedding dimensions that carry
+very little signal on their own, so the useful metadata splits get drowned out. That is
+why the base paper's full XGBoost model does \emph{worse} than its metadata-only model on
+the public data. Rather than feeding in the raw vectors, \casebot{} trains a small
+supervised model on each modality and hands only its predicted probability to the next
+stage. For the embeddings, this probe is the L2-regularised logistic regression of
+Eq.~\eqref{eq:probe}. The third probe runs a nearest-neighbour classifier on the
+metadata, giving a local, similarity-based view that trees do not pick up well.
 
-The probe scores must be computed out of fold, as in Eq.~\eqref{eq:oof}. If a probe scored
-the same rows it was trained on, its outputs would look far more confident on training data
-than on new accounts. The learners in Stage~3 would then trust the probe too much, a form of
-label leakage. We therefore split the training rows of each outer fold into five inner
-folds. Each training row is scored by a probe that never saw its label, and test rows are
-scored by a probe refitted on all training rows.
+The probe scores have to be computed out of fold, as in Eq.~\eqref{eq:oof}. If a probe
+scored the very rows it was trained on, it would look much more confident on training
+data than on new accounts. The Stage~3 learners would then put too much faith in it,
+which is a form of label leakage. So we split the training rows of each outer fold into
+five inner folds. Every training row is scored by a probe that never saw its label, and
+test rows are scored by a probe refitted on all training rows.
 \begin{equation}
 g_e(\mathbf{z})=\sigma\!\big(\mathbf{w}_e^{\top}\tilde{\mathbf{z}}+b_e\big),\quad
 \min_{\mathbf{w}_e,b_e}\sum_{i}\ell\big(y_i,g_e(\mathbf{z}_i)\big)+\tfrac{1}{2C}\lVert\mathbf{w}_e\rVert_2^2
@@ -402,54 +413,55 @@ g_e(\mathbf{z})=\sigma\!\big(\mathbf{w}_e^{\top}\tilde{\mathbf{z}}+b_e\big),\qua
 \hat p^{\,e}_i = g_e^{(-k(i))}(\mathbf{z}^{e}_i),\qquad e\in\{\text{note},\text{post},\text{kNN}\}
 \label{eq:oof}
 \end{equation}
-In these equations, $\tilde{\mathbf z}$ is the embedding after standardisation, $\sigma$ the
-logistic function, $\ell$ the log-loss, and $C=0.05$ the inverse regularisation strength,
-which keeps the 768 weights small. $k(i)$ denotes the inner fold that contains account $i$,
-and $g_e^{(-k)}$ is the probe fitted without fold $k$. For the kNN probe, $g_e$ is a
-distance-weighted classifier with 15 neighbours, applied to the standardised
-$\log(1+\mathbf{x}^{m})$; the log transform tames the heavy tails of follower and status
-counts.
+Here $\tilde{\mathbf z}$ is the standardised embedding, $\sigma$ is the logistic
+function, $\ell$ is the log-loss, and $C=0.05$ is the inverse regularisation strength,
+which keeps the 768 weights small. $k(i)$ is the inner fold containing account $i$, and
+$g_e^{(-k)}$ is the probe fitted without fold $k$. For the kNN probe, $g_e$ is a
+distance-weighted classifier with 15 neighbours, run on the standardised
+$\log(1+\mathbf{x}^{m})$; the log transform reins in the heavy tails of the follower and
+status counts.
 
 \subsection{Stage 3: Heterogeneous Level-0 Learners}
-Three level-0 learners are trained in parallel. The first is LightGBM~\cite{ke2017lgbm}
-trained on the static view $\mathbf{s}_i$ only. The second and third, LightGBM and
-CatBoost~\cite{prok2018cat}, are trained on the augmented vector
+Three level-0 learners are trained side by side. The first is LightGBM~\cite{ke2017lgbm}
+trained only on the static view $\mathbf{s}_i$. The second and third, LightGBM and
+CatBoost~\cite{prok2018cat}, use the augmented vector
 $\mathbf{a}_i=[\mathbf{s}_i,\hat p^{\text{note}}_i,\hat p^{\text{post}}_i,\hat p^{\text{kNN}}_i]$.
-The choice is deliberate. LightGBM grows trees leaf by leaf, while CatBoost builds
-symmetric trees with ordered boosting, so the two models make different kinds of mistakes
-on the same input. Training one learner with and one without the probes adds a second
-source of variation. Stacking gains most when its base models are individually accurate but
-their errors are only weakly correlated. The hyperparameters, listed in
-Table~\ref{tab:hyper}, were fixed in a separate exploration phase described in
-Section~\ref{sec:setup}.
+This is on purpose. LightGBM grows its trees leaf by leaf, whereas CatBoost builds
+symmetric trees with ordered boosting, so the two tend to make different mistakes on the
+same input. Training one learner with the probes and one without adds a second source of
+variety. Stacking pays off most when the base models are each accurate but their errors
+are only loosely correlated. The hyperparameters, given in Table~\ref{tab:hyper}, were
+settled in a separate exploration phase that we describe in Section~\ref{sec:setup}.
 
 \subsection{Stage 4: Stacked Meta-Learner and Calibration}
-The three learners are combined by stacked generalisation~\cite{wolpert1992}. Within each
-outer training fold, an inner five-fold split produces an out-of-fold score $\hat q^{(j)}_i$
-from every learner $j$ for every training row. These scores are converted to logits, and an
-L2-regularised logistic regression with $C=1$ is fitted on them (Eq.~\eqref{eq:stack}). It
-learns one weight $\beta_j$ per learner and an intercept $\beta_0$. The three learners are
-then refitted on all training rows and used at prediction time. Because the meta-learner is
-a logistic model on logits estimated out of fold, it acts as a Platt-type calibrator: it
-corrects the over- or under-confidence of the boosted models while combining them. This
-matters because modern classifiers are often poorly calibrated~\cite{guo2017}, and we
-measure the effect directly with the expected calibration error (ECE).
+We combine the three learners with stacked generalisation~\cite{wolpert1992}. Inside each
+outer training fold, an inner five-fold split gives an out-of-fold score
+$\hat q^{(j)}_i$ from each learner $j$ for each training row. We convert these scores to
+logits and fit an L2-regularised logistic regression with $C=1$ on them
+(Eq.~\eqref{eq:stack}). It learns one weight $\beta_j$ per learner and an intercept
+$\beta_0$. The three learners are then refitted on all training rows and used for
+prediction. Since the meta-learner is a logistic model on logits estimated out of fold,
+it works like a Platt-style calibrator, correcting the over- or under-confidence of the
+boosted models while it combines them. This is important because modern classifiers are
+often badly calibrated~\cite{guo2017}, and we measure the effect directly through the
+expected calibration error (ECE).
 \begin{equation}
 P(\text{bot}\mid i)=\sigma\Big(\beta_0+\sum_{j=1}^{3}\beta_j\,\mathrm{logit}\,\hat q^{(j)}_i\Big)
 \label{eq:stack}
 \end{equation}
 
 \subsection{Explanation and Moderator Triage}
-For explanations we apply TreeSHAP~\cite{lundberg2017,lundberg2020} to the probe-augmented
-LightGBM, the learner that sees every feature. TreeSHAP computes exact Shapley values
-(Eq.~\eqref{eq:shap}): $\phi_j(i)$ is the average change in the model output $f_i$ when
-feature $j$ is added to a subset $S$ of the remaining features $F$. The five features with
-the largest absolute values form a short ``reason card'' for each account. The triage rule
-in Eq.~\eqref{eq:triage} uses two thresholds. Accounts with a probability above $\tau_h$
-or below $\tau_l$ are decided automatically, and everything in between goes to a human
-moderator. The thresholds are chosen on one half of the out-of-fold predictions so that
-automatic decisions reach 99\% accuracy, and they are evaluated on the other half. Repeating
-this two-fold cross-fitting gives ten evaluations.
+To explain predictions we run TreeSHAP~\cite{lundberg2017,lundberg2020} on the
+probe-augmented LightGBM, since it is the learner that sees every feature. TreeSHAP gives
+exact Shapley values (Eq.~\eqref{eq:shap}): $\phi_j(i)$ is the average change in the
+model output $f_i$ when feature $j$ is added to a subset $S$ of the other features $F$.
+The five features with the largest absolute values make up a short ``reason card'' for
+each account. The triage rule in Eq.~\eqref{eq:triage} works with two thresholds.
+Accounts whose probability is above $\tau_h$ or below $\tau_l$ are decided
+automatically, and anything in between goes to a human moderator. We pick the thresholds
+on one half of the out-of-fold predictions so that automatic decisions reach 99\%
+accuracy, and evaluate them on the other half. Repeating this two-fold cross-fitting
+gives ten evaluations.
 \begin{equation}
 \phi_j(i)=\sum_{S\subseteq F\setminus\{j\}}\frac{|S|!\,(|F|-|S|-1)!}{|F|!}\big[f_i(S\cup\{j\})-f_i(S)\big]
 \label{eq:shap}
@@ -485,52 +497,52 @@ a(i)=\begin{cases}\text{auto-bot}, & P(\text{bot}\mid i)\ge\tau_h\\
 \end{algorithm}
 
 \subsection{How the Methodology Addresses the Gap}
-Each part of \casebot{} answers one item of the research gap. The out-of-fold probes
-address the embedding question: the text is kept, but in a form that a tree model can use
-without being diluted. Tuned, heterogeneous learners combined by stacking address the
-reliance on a single default model and improve both accuracy and calibration. TreeSHAP
-reason cards and the triage rule address the lack of decision support for moderators. On
-the evaluation side, repeated cross-validation on identical folds, paired significance
-tests and calibration metrics address the missing rigour of earlier work.
+Every part of \casebot{} maps onto one item of the research gap. The out-of-fold probes
+deal with the embedding question: the text stays in, but in a form a tree model can use
+without it being diluted. Tuned, varied learners combined through stacking deal with the
+dependence on one default model, and they improve both accuracy and calibration.
+TreeSHAP reason cards and the triage rule fill the missing decision support for
+moderators. On the evaluation side, repeated cross-validation on identical folds, paired
+significance tests and calibration metrics supply the rigour that earlier work lacked.
 
 % ===========================================================================
 \section{Experimental Setup and Implementation}
 \label{sec:setup}
 
-All code is written in Python~3.12. We use scikit-learn~\cite{pedregosa2011} for
-preprocessing, the probes and the baselines, XGBoost~\cite{chen2016xgb} for the base model,
-LightGBM~\cite{ke2017lgbm} and CatBoost~\cite{prok2018cat} for the level-0 learners, PyTorch
-for the neural baselines, and the SHAP library~\cite{lundberg2017} for explanations. The
-hyperparameter search in the exploration phase was run with Optuna~\cite{akiba2019}. All
-experiments ran on a 12-core CPU with 7\,GB of RAM and no GPU. Exact library versions are
-recorded with the released code.
+Everything is written in Python~3.12. We rely on scikit-learn~\cite{pedregosa2011} for
+preprocessing, the probes and the baselines, XGBoost~\cite{chen2016xgb} for the base
+model, LightGBM~\cite{ke2017lgbm} and CatBoost~\cite{prok2018cat} for the level-0
+learners, PyTorch for the neural baselines, and the SHAP library~\cite{lundberg2017} for
+explanations. The hyperparameter search during the exploration phase used
+Optuna~\cite{akiba2019}. All experiments were run on a 12-core CPU with 7\,GB of RAM and
+no GPU. Exact library versions are recorded alongside the released code.
 
-We use two protocols. Protocol P1 repeats the base paper's single stratified 80/20 split
-with seed 42, so that our numbers can be set beside the published ones. Protocol P2, the
-main protocol, is $5\times5$ repeated stratified cross-validation with seeds 42 to 46, which
-gives 25 folds. Every approach sees exactly the same folds. The hyperparameters of
-\casebot{} were fixed beforehand on cross-validation runs with seeds 7 to 9. Because these
-splits are generated independently of the evaluation seeds, no setting was chosen by
-looking at the folds on which results are reported. This keeps the comparison with the
-base model, which uses fixed published settings, fair.
+There are two protocols. Protocol P1 reproduces the base paper's single stratified 80/20
+split with seed 42, so our numbers can be put next to the published ones. Protocol P2,
+our main protocol, is $5\times5$ repeated stratified cross-validation with seeds 42 to
+46, for 25 folds in total. Every approach gets exactly the same folds. We fixed the
+hyperparameters of \casebot{} in advance on cross-validation runs with seeds 7 to 9.
+Since those splits are generated independently of the evaluation seeds, no setting was
+picked by looking at the folds we report results on. This keeps the comparison fair
+against the base model, which uses fixed published settings.
 
-The base model is XGBoost with the settings of Table~2 in~\cite{moreno2026}: 100 trees,
+The base model is XGBoost with the settings from Table~2 in~\cite{moreno2026}: 100 trees,
 maximum depth 6, learning rate 0.1, subsample 0.8 and column subsample 0.8. We run it in
-two forms, on metadata only (XGBoost-meta) and on metadata plus both embeddings
-(XGBoost-full). The baselines follow the same source. Logistic regression uses LBFGS with
-500 iterations, the random forest has a maximum depth of 2, and Bot-DenseNet~\cite{martin2021}
-uses two dense SELU layers of 256 units trained with Adam (learning rate $10^{-3}$, batch
-size 256, 10 epochs, early stopping). We also include an MLP with hidden layers of 256 and
-128 units. Table~\ref{tab:hyper} lists all configurations. To keep the comparison fair, all
-approaches share the same folds, the same preprocessing fitted inside each training fold,
-and the same metric code.
+two versions, one on metadata only (XGBoost-meta) and one on metadata plus both
+embeddings (XGBoost-full). The baselines come from the same source. Logistic regression
+uses LBFGS with 500 iterations, the random forest has a maximum depth of 2, and
+Bot-DenseNet~\cite{martin2021} has two dense SELU layers of 256 units trained with Adam
+(learning rate $10^{-3}$, batch size 256, 10 epochs, early stopping). We also add an MLP
+with hidden layers of 256 and 128 units. Table~\ref{tab:hyper} lists every
+configuration. For a fair comparison, all approaches share the same folds, the same
+preprocessing fitted inside each training fold, and the same metric code.
 
-To test whether differences are real, we use the corrected resampled $t$-test of Nadeau and
-Bengio~\cite{nadeau2003} over the 25 paired folds. The correction accounts for the overlap
-between training sets in repeated cross-validation, which makes the ordinary paired $t$-test
-too optimistic. As a second check we apply McNemar's exact test~\cite{dietterich1998} to the
-pooled out-of-fold predictions of each repeat; it compares the accounts that one model
-classifies correctly and the other does not.
+To check whether differences are real, we apply the corrected resampled $t$-test of
+Nadeau and Bengio~\cite{nadeau2003} over the 25 paired folds. The correction allows for
+the overlap between training sets in repeated cross-validation, which otherwise makes the
+ordinary paired $t$-test too optimistic. As a second check we run McNemar's exact
+test~\cite{dietterich1998} on the pooled out-of-fold predictions of each repeat; it looks
+at the accounts that one model gets right and the other gets wrong.
 
 \begin{table}[!t]
 \centering
@@ -565,13 +577,14 @@ Meta-learner & 3 logits & L2-logistic $C{=}1$, inner 5-fold OOF \\
 \label{sec:results}
 
 \subsection{Evaluation Metrics}
-We report seven metrics, each for a specific reason. Accuracy is the base paper's headline
-metric and allows direct comparison. Weighted F1 is the other metric used in the base paper.
-The Matthews correlation coefficient (MCC) summarises the whole confusion matrix in one
-number and stays informative when classes are unbalanced. ROC-AUC and PR-AUC measure how well
-a model ranks bots above humans without fixing a threshold; PR-AUC is the more telling of the
-two when bots are rare. Log-loss and ECE measure the quality of the predicted probabilities.
-They matter here because the triage rule acts on probabilities, not on labels.
+We report seven metrics, and each one is there for a reason. Accuracy is the base paper's
+headline metric, so it allows a direct comparison. Weighted F1 is the other metric the
+base paper uses. The Matthews correlation coefficient (MCC) sums up the whole confusion
+matrix in one number and remains informative when the classes are unbalanced. ROC-AUC
+and PR-AUC capture how well a model ranks bots above humans without committing to a
+threshold; when bots are rare, PR-AUC is the more revealing of the two. Log-loss and ECE
+measure how good the predicted probabilities are. They matter here because the triage
+rule works on probabilities, not labels.
 
 \subsection{Main Comparison}
 \begin{table*}[!t]
@@ -582,23 +595,23 @@ They matter here because the triage rule acts on probabilities, not on labels.
 \input{tables/main_results}
 \end{table*}
 
-Table~\ref{tab:main} and Fig.~\ref{fig:bars} show three distinct performance levels. The
-four baselines form the lowest group, between 79.34\% (random forest) and 83.81\% (MLP)
-accuracy. The two forms of the base XGBoost model are much stronger. Its metadata-only form
-reaches 93.00\%, while the full form with raw embeddings drops to 92.21\%, which confirms the
-dilution effect discussed in Section~\ref{sec:method}. \casebot{} is best on every metric:
-93.69\% accuracy, MCC 0.872, ROC-AUC 0.9809, PR-AUC 0.9851 and log-loss 0.173. The
-accuracy gain over the base model is 0.69 percentage points, which means the error rate
-falls from 7.00\% to 6.31\%, a relative reduction of about 10\%. Against the full XGBoost
-model the gain is 1.48 points.
+Table~\ref{tab:main} and Fig.~\ref{fig:bars} show three clear tiers of performance. The
+four baselines sit at the bottom, ranging from 79.34\% (random forest) to 83.81\% (MLP)
+accuracy. Both versions of the base XGBoost model do much better. The metadata-only
+version gets 93.00\%, while the full version with raw embeddings slips to 92.21\%, which
+backs up the dilution effect described in Section~\ref{sec:method}. \casebot{} comes out
+on top on every metric: 93.69\% accuracy, MCC 0.872, ROC-AUC 0.9809, PR-AUC 0.9851 and
+log-loss 0.173. Its accuracy gain over the base model is 0.69 percentage points, so the
+error rate goes from 7.00\% to 6.31\%, about a 10\% relative reduction. Over the full
+XGBoost model, the gain is 1.48 points.
 
-Table~\ref{tab:paperprot} repeats the comparison under the base paper's own 80/20 split. The
-ranking does not change: \casebot{} reaches 93.44\% and the base model 92.95\%. Our
-baselines differ from the base paper's Table~5. Our logistic regression and random forest
-reach weighted F1 of 0.82 and 0.80, below the reported 0.89 and 0.86, whereas our
-Bot-DenseNet scores 0.82 instead of 0.68. The published figures were obtained on the
-unreleased 44{,}000-account set, so these differences reflect the data rather than the
-implementation, and the two sets of numbers should not be compared directly.
+Table~\ref{tab:paperprot} redoes the comparison under the base paper's own 80/20 split.
+The ranking stays the same: \casebot{} gets 93.44\% and the base model 92.95\%. Our
+baselines do not match the base paper's Table~5. Our logistic regression and random
+forest score weighted F1 of 0.82 and 0.80, lower than the reported 0.89 and 0.86, while
+our Bot-DenseNet scores 0.82 rather than 0.68. The published numbers come from the
+unreleased 44{,}000-account set, so these gaps are down to the data, not the
+implementation, and the two sets of figures should not be compared head to head.
 
 \begin{figure}[!t]
 \centering
@@ -617,15 +630,16 @@ implementation, and the two sets of numbers should not be compared directly.
 
 \subsection{Statistical Significance}
 \input{tables/significance}
-Table~\ref{tab:sig} confirms that the improvements are not a product of chance fold
-assignments. Against the metadata-only base model, \casebot{} gains 0.69 points of accuracy
-with a corrected $p$ of 0.004 and wins on 24 of the 25 folds. The ROC-AUC gain of 0.0039 is
-significant at $p<0.001$ and holds on all 25 folds, and so does the log-loss reduction of
-0.0168. McNemar's test agrees: in a typical repeat, about 78 accounts are classified
-correctly only by \casebot{} and about 43 only by the base model, with a median $p$ of
-0.001 over the five repeats. Against the full XGBoost model and the four baselines, every
-difference is significant at $p<0.001$ and \casebot{} wins on all 25 folds; the gains over
-the baselines range from 9.9 to 14.4 points.
+Table~\ref{tab:sig} makes it clear that the improvements are not just luck in how the
+folds were assigned. Compared with the metadata-only base model, \casebot{} gains 0.69
+points of accuracy with a corrected $p$ of 0.004 and comes out ahead on 24 of the 25
+folds. The ROC-AUC gain of 0.0039 is significant at $p<0.001$ and holds on all 25 folds,
+as does the log-loss reduction of 0.0168. McNemar's test tells the same story: in a
+typical repeat, roughly 78 accounts are classified correctly only by \casebot{} and
+roughly 43 only by the base model, with a median $p$ of 0.001 across the five repeats.
+Against the full XGBoost model and the four baselines, every difference is significant
+at $p<0.001$ and \casebot{} wins on all 25 folds; its margin over the baselines is
+between 9.9 and 14.4 points.
 
 \subsection{Threshold-Free and Probability Quality}
 \begin{figure*}[!t]
@@ -640,18 +654,19 @@ the baselines range from 9.9 to 14.4 points.
 \caption{Reliability diagram. A perfectly calibrated model lies on the diagonal.}
 \label{fig:rel}
 \end{figure}
-The ROC and precision--recall curves in Fig.~\ref{fig:curves} separate the models into two
-groups. The four baselines lie well below the tree ensembles over the whole range. Among the
-ensembles the curves are close, as expected from AUC differences in the third decimal, but
-\casebot{} stays on or slightly above both XGBoost variants, most visibly in the high-recall
-part of the precision--recall curve that a moderator would use to catch most bots. The
-reliability diagram in Fig.~\ref{fig:rel} shows that the predicted probabilities of
-\casebot{} follow the diagonal closely, in line with its ECE of 0.017; Bot-DenseNet deviates
-more at both ends of the scale. Among the baselines in Table~\ref{tab:main}, the random forest
-is by far the worst calibrated (ECE 0.187). The mean confusion matrices in Fig.~\ref{fig:cm}
-show that the errors fall in both classes: compared with the base model, false positives drop
-from 187 to 163 and false negatives from 170 to 159, so the gain does not come from shifting
-the decision boundary towards one class.
+The ROC and precision--recall curves in Fig.~\ref{fig:curves} split the models into two
+groups. The four baselines run well below the tree ensembles across the whole range.
+Within the ensembles the curves are close together, which is what you would expect when
+AUC differences show up in the third decimal, but \casebot{} sits on or just above both
+XGBoost variants. This is easiest to see in the high-recall end of the precision--recall
+curve, the region a moderator would use to catch most bots. The reliability diagram in
+Fig.~\ref{fig:rel} shows that \casebot{}'s predicted probabilities track the diagonal
+closely, consistent with its ECE of 0.017, whereas Bot-DenseNet strays further at both
+ends of the scale. Of the baselines in Table~\ref{tab:main}, the random forest is by far
+the most poorly calibrated (ECE 0.187). The mean confusion matrices in Fig.~\ref{fig:cm}
+show errors in both classes: relative to the base model, false positives go down from
+187 to 163 and false negatives from 170 to 159, so the gain is not simply the result of
+moving the decision boundary towards one class.
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{figures/confusion.pdf}
@@ -667,62 +682,67 @@ the decision boundary towards one class.
 \scriptsize
 \input{tables/ablation}
 \end{table}
-The ablation in Table~\ref{tab:ablation} shows which component is responsible for which
-gain, and the answer is more nuanced than a single accuracy number suggests. Most of the
-accuracy improvement comes from properly tuned gradient boosting: a single tuned LightGBM
-on metadata alone already reaches 93.58\%, compared with 93.00\% for the default XGBoost.
-Removing the probes changes accuracy by only 0.11 points, which is not significant
-($p=0.56$). Their value lies elsewhere: they raise ROC-AUC by 0.0026 (25/25 folds,
-$p<0.001$) and reduce log-loss by 0.0086 (24/25 folds, $p<0.001$). Stacking is what fixes
-the probabilities. Without it, a single LightGBM has log-loss 0.247 and ECE 0.042; with it,
-these drop to 0.173 and 0.017 on all 25 folds. One component did not help. Removing the
-language indicators changes accuracy by $-0.04$ points ($p=0.76$), so they add nothing on
-this data. We report this negative result as it is. Taken together, the ablation supports
-the central design choice: the same embeddings that hurt XGBoost when fed raw improve the
-ensemble when compressed into out-of-fold probes.
+The ablation in Table~\ref{tab:ablation} tells us which component is behind which gain,
+and the picture is more nuanced than one accuracy number would suggest. Most of the
+accuracy improvement comes down to properly tuned gradient boosting: one tuned LightGBM
+on metadata alone already gets 93.58\%, against 93.00\% for the default XGBoost. Taking
+out the probes moves accuracy by just 0.11 points, which is not significant ($p=0.56$).
+Where they do earn their place is elsewhere: they raise ROC-AUC by 0.0026 (25/25 folds,
+$p<0.001$) and cut log-loss by 0.0086 (24/25 folds, $p<0.001$). Stacking is what repairs
+the probabilities. Without it, a single LightGBM has log-loss 0.247 and ECE 0.042; with
+it, these fall to 0.173 and 0.017 on all 25 folds. One component did not pull its
+weight. Dropping the language indicators changes accuracy by $-0.04$ points ($p=0.76$),
+so they contribute nothing on this data, and we report this negative result as is.
+Overall, the ablation backs the central design decision: the same embeddings that hurt
+XGBoost when given raw end up helping the ensemble once they are compressed into
+out-of-fold probes.
 
 \subsection{Four-Class Setting with Cresci-2017}
 \input{tables/fourclass}
-To approach the base paper's four-class experiment, we rebuilt its classes from the public
-data. Humans combine the 2{,}243 Mastodon non-bots with 3{,}474 Cresci-2017 genuine accounts;
-Mastodon bots are the 2{,}862 self-declared bots; social bots come from Cresci social
-spambots~1--3 (4{,}912 accounts) and spam bots from traditional spambots~1 (1{,}000). This
-gives 14{,}491 accounts against 14{,}411 in the base paper. The same 18 metadata features were
-recomputed for Cresci users from their profiles and last 20 tweets. Embeddings are left out,
-because vectors computed for Cresci cannot be made identical to the released Mastodon ones,
-and so is language, which means different things on the two platforms. \casebot{} keeps its
-fixed configuration with only the kNN probe and is not re-tuned.
+To get as close as we could to the base paper's four-class experiment, we rebuilt its
+classes from public data. Humans are the 2{,}243 Mastodon non-bots together with 3{,}474
+Cresci-2017 genuine accounts; Mastodon bots are the 2{,}862 self-declared bots; social
+bots are taken from Cresci social spambots~1--3 (4{,}912 accounts) and spam bots from
+traditional spambots~1 (1{,}000). This comes to 14{,}491 accounts, compared with 14{,}411
+in the base paper. We recomputed the same 18 metadata features for Cresci users from
+their profiles and last 20 tweets. Embeddings are not used, since vectors computed for
+Cresci cannot be made identical to the released Mastodon ones, and neither is language,
+which means something different on each platform. \casebot{} keeps its fixed
+configuration with only the kNN probe and is not re-tuned.
 
-Table~\ref{tab:fourclass} reports the results. Our base XGBoost reaches 96.60\% under the
-paper's five-fold protocol, below the 97.29\% reported for its metadata-only model; the
-difference most likely comes from Cresci processing details that were not published.
-\casebot{} reaches 96.86\% on the same folds, and under $5\times5$ cross-validation 96.93\%
-against 96.64\% ($p=0.002$, 24/25 folds), with lower log-loss (0.0929 vs.\ 0.0975). With only
-five folds, the $t$-test on P1 alone is not significant ($p=0.12$), while McNemar's test is
-($p=0.003$). One data problem must be noted: the released genuine tweet file covers only
-1{,}083 of the 3{,}474 genuine users, so the others receive post averages of zero. The
-``posts-only'' column, restricted to the 12{,}100 accounts with posts, shows the same
-conclusion (96.38\% vs.\ 96.16\%). The high four-class accuracy also hides an imbalance in
-difficulty. Accuracy on the Cresci accounts is 98.70\% for the base model and 98.88\% for
-\casebot{}, but on the Mastodon accounts it is only 92.75\% and 93.16\%. Much of the
-headline figure therefore comes from the easier Twitter part of the data.
+The results are in Table~\ref{tab:fourclass}. Our base XGBoost gets 96.60\% under the
+paper's five-fold protocol, lower than the 97.29\% reported for its metadata-only model;
+the gap is most likely due to Cresci processing details that were never published.
+\casebot{} gets 96.86\% on the same folds, and under $5\times5$ cross-validation 96.93\%
+against 96.64\% ($p=0.002$, 24/25 folds), with lower log-loss (0.0929 vs.\ 0.0975). With
+only five folds, the $t$-test on P1 by itself is not significant ($p=0.12$), though
+McNemar's test is ($p=0.003$). There is one data issue worth flagging: the released
+genuine tweet file only covers 1{,}083 of the 3{,}474 genuine users, so the rest end up
+with post averages of zero. The ``posts-only'' column, limited to the 12{,}100 accounts
+that have posts, leads to the same conclusion (96.38\% vs.\ 96.16\%). The high four-class
+accuracy also hides the fact that some parts are much harder than others. On the Cresci
+accounts, accuracy is 98.70\% for the base model and 98.88\% for \casebot{}, but on the
+Mastodon accounts it is only 92.75\% and 93.16\%. A good share of the headline figure
+therefore comes from the easier Twitter portion of the data.
 
 \subsection{Robustness Analysis}
 \input{tables/robustness}
-On a real instance, bots are far rarer than the 56.1\% of the released set. Table~\ref{tab:prev}
-simulates this by sub-sampling bots in the test stream. Every model loses precision sharply as
-prevalence falls, but \casebot{} loses least at the operating point that matters, high recall.
-At 10\% bots its precision at 90\% recall is 0.688 against 0.650 for the base model, and at the
-crawl's prevalence of 3.65\% it is 0.447 against 0.398. Its PR-AUC at 3.65\% (0.798) is higher
-than that of the metadata-only base model (0.757) but slightly lower than that of the full
-XGBoost model (0.809). The neural and linear baselines collapse to a precision of about 0.10.
+On a real instance, bots are much rarer than the 56.1\% seen in the released set.
+Table~\ref{tab:prev} simulates this by sub-sampling bots in the test stream. Every model
+loses a lot of precision as prevalence drops, but \casebot{} loses the least at the
+operating point that matters, high recall. At 10\% bots its precision at 90\% recall is
+0.688, versus 0.650 for the base model, and at the crawl's prevalence of 3.65\% it is
+0.447 versus 0.398. Its PR-AUC at 3.65\% (0.798) beats that of the metadata-only base
+model (0.757) but falls slightly short of the full XGBoost model (0.809). The neural and
+linear baselines collapse to a precision of around 0.10.
 
-In the leave-one-language-out test (Table~\ref{tab:lolo}), the model is trained on all other
-languages and tested on the held-out one. \casebot{} is more accurate in all five languages:
-English 92.1\% vs.\ 91.8\%, German 95.4\% vs.\ 94.3\%, Japanese 87.7\% vs.\ 85.8\%, French 94.5\%
-vs.\ 93.7\% and Spanish 96.5\% vs.\ 95.5\%, with a weighted average of 92.6\% vs.\ 92.0\%.
-Japanese is clearly the hardest language for both models. Removing the 55 duplicate rows
-(Table~\ref{tab:dedup}) leaves the gain intact, at 93.66\% vs.\ 92.91\%.
+In the leave-one-language-out test (Table~\ref{tab:lolo}), the model is trained on every
+other language and tested on the one held out. \casebot{} is more accurate in all five
+languages: English 92.1\% vs.\ 91.8\%, German 95.4\% vs.\ 94.3\%, Japanese 87.7\% vs.\
+85.8\%, French 94.5\% vs.\ 93.7\% and Spanish 96.5\% vs.\ 95.5\%, with a weighted average
+of 92.6\% vs.\ 92.0\%. Japanese is plainly the hardest language for both models. Taking
+out the 55 duplicate rows (Table~\ref{tab:dedup}) does not erase the gain, which stays at
+93.66\% vs.\ 92.91\%.
 
 \subsection{Explainability and Triage}
 \begin{figure}[!t]
@@ -732,106 +752,113 @@ Japanese is clearly the hardest language for both models. Removing the 55 duplic
 \label{fig:shap}
 \end{figure}
 \input{tables/triage}
-Fig.~\ref{fig:shap} shows the global TreeSHAP picture. The kNN metadata probe is the most
-influential feature, followed by the following count, the note and post embedding probes, the
-follower count, the status count, account age and the fuzzy name similarity. Three of the top
-four features are probes, which explains where the AUC gain in the ablation comes from. The
-ranking is stable: across seeds, the Spearman correlation of feature importances is 0.994.
+Fig.~\ref{fig:shap} gives the global TreeSHAP view. The kNN metadata probe has the most
+influence, followed by the following count, the note and post embedding probes, the
+follower count, the status count, account age and the fuzzy name similarity. Three of
+the top four features are probes, which accounts for the AUC gain seen in the ablation.
+The ranking is stable, with a Spearman correlation of 0.994 between feature importances
+across seeds.
 
-Reason cards make individual decisions easier to check. Account 5013, for example, receives
-$P(\text{bot})=0.99$ but is labelled human. Its card shows that the kNN probe (+3.14), a very low
-following count of 2 (+2.63) and a bot-like profile note (+2.57) drive the score. A moderator
-can see at once that the account looks like an automated feed, and it may well be an undeclared
-bot rather than a model error.
+Reason cards make it easier to check individual decisions. Take account 5013: it gets
+$P(\text{bot})=0.99$ but is labelled human. Its card shows the score is driven by the
+kNN probe (+3.14), a very low following count of 2 (+2.63) and a bot-like profile note
+(+2.57). A moderator can tell right away that the account looks like an automated feed,
+and it may very well be an undeclared bot rather than a mistake by the model.
 
-Table~\ref{tab:triage} reports the triage results with a 99\% accuracy target. \casebot{} decides
-65.0\% of accounts automatically at 98.92\% accuracy, while the base model can decide only 54.7\%
-at 98.87\%. Moderators thus review 35.0\% of accounts instead of 45.3\%, roughly ten points less
-manual work. Because it decides more accounts, \casebot{} makes slightly more automatic false
-positives per evaluation half (8.7 vs.\ 7.1), but far fewer than a single 0.5 threshold would
-produce (81.6 vs.\ 93.5).
+Table~\ref{tab:triage} gives the triage results with a 99\% accuracy target. \casebot{}
+handles 65.0\% of accounts automatically at 98.92\% accuracy, while the base model can
+only handle 54.7\% at 98.87\%. Moderators therefore review 35.0\% of accounts rather than
+45.3\%, about ten points less manual work. Since it decides more accounts on its own,
+\casebot{} makes slightly more automatic false positives per evaluation half (8.7 vs.\
+7.1), but far fewer than a single 0.5 threshold would (81.6 vs.\ 93.5).
 
 \subsection{Efficiency}
 \input{tables/efficiency}
-\casebot{} is clearly more expensive than the base model (Table~\ref{tab:eff}). Training takes
-70.9\,s per fold against 0.1\,s, and scoring 1{,}000 accounts takes 191\,ms against 1.1\,ms. The
-cost comes from the inner cross-validation and the three boosted learners. In absolute terms it
-remains small. On an ordinary CPU, an instance with 100{,}000 accounts could be scored in about
-20 seconds, and retraining takes about a minute, which is acceptable for a task usually run in
-batches rather than in real time.
+\casebot{} costs noticeably more to run than the base model (Table~\ref{tab:eff}).
+Training takes 70.9\,s per fold compared with 0.1\,s, and scoring 1{,}000 accounts takes
+191\,ms compared with 1.1\,ms. The extra cost comes from the inner cross-validation and
+the three boosted learners. In absolute terms it is still small. On an ordinary CPU, an
+instance with 100{,}000 accounts could be scored in roughly 20 seconds, and retraining
+takes around a minute, which is fine for a task that is usually run in batches rather
+than in real time.
 
 % ===========================================================================
 \section{Discussion}
 \label{sec:discussion}
 
-Three findings stand out. First, the base model leaves room for improvement because it is not
-tuned. A default XGBoost with 100 trees of depth 6 underfits this data, and simply tuning a
-boosted model recovers most of the accuracy gap. Second, text embeddings are useful, but only in
-the right form. Fed raw, the 1{,}536 embedding dimensions draw splits away from the informative
-metadata and lower accuracy. Compressed into three out-of-fold probe scores, the same information
-becomes some of the most used features in the model and improves ranking quality on every fold.
-This reconciles the base paper's observation that embeddings add nothing with the transfer
-learning studies~\cite{akhtar2025,botinfused2026} that find text valuable. Third, stacking
-diverse learners pays off mainly in probability quality. The three learners make partly
-different errors, and the logistic meta-learner both combines and calibrates them, reducing ECE
-from 0.042 to 0.017.
+We draw three main lessons. First, the base model has room to improve simply because it
+is not tuned. A default XGBoost with 100 trees of depth 6 underfits this data, and just
+tuning a boosted model closes most of the accuracy gap. Second, text embeddings do help,
+but only when given in the right form. Fed in raw, the 1{,}536 embedding dimensions pull
+splits away from the informative metadata and drag accuracy down. Squeezed into three
+out-of-fold probe scores, the same information turns into some of the most-used features
+in the model and improves ranking quality on every fold. This squares the base paper's
+finding that embeddings add nothing with the transfer learning
+studies~\cite{akhtar2025,botinfused2026} that find text useful. Third, stacking varied
+learners pays off mostly in the quality of the probabilities. The three learners make
+partly different mistakes, and the logistic meta-learner both combines and calibrates
+them, bringing ECE down from 0.042 to 0.017.
 
-Compared with the base paper~\cite{moreno2026}, \casebot{} is better on the same data and folds
-in both the binary and the four-class settings, and the gains pass corrected significance tests.
-It also clearly outperforms the base paper's baselines. A direct comparison with the graph and
-temporal models of Section~\ref{sec:lit} is not possible, since they need data the Mastodon
-release lacks. Our results instead support the feature-based line of work~\cite{lopez2026,
-zhang2025plos}: compact metadata, well modelled, carries most of the signal. Like Giroux et
-al.~\cite{giroux2025}, we find that well-calibrated scores are what make targeted human review
-possible.
+Against the base paper~\cite{moreno2026}, \casebot{} does better on the same data and
+folds in both the binary and the four-class settings, and the gains hold up under
+corrected significance tests. It is also well ahead of the base paper's baselines. We
+cannot compare directly with the graph and temporal models from Section~\ref{sec:lit},
+because they need data that the Mastodon release does not have. Instead, our results
+side with the feature-based line of work~\cite{lopez2026,zhang2025plos}: compact
+metadata, modelled well, carries most of the signal. As Giroux et
+al.~\cite{giroux2025} also found, it is well-calibrated scores that make targeted human
+review possible.
 
-The practical value lies less in the accuracy gain of 0.69 points than in what the calibrated
-probabilities allow. A moderator of a small instance can let the model decide clear cases with
-about 99\% accuracy, review only a third of accounts, and see five concrete reasons for every
-flag. This fits the concern raised in~\cite{fate2026} that false positives harm real users: the
-model prioritises work for a human instead of banning accounts on its own.
+The real practical value is not so much the 0.69-point accuracy gain as what the
+calibrated probabilities make possible. A moderator on a small instance can let the
+model handle clear-cut cases at about 99\% accuracy, look at only a third of accounts
+themselves, and see five concrete reasons behind every flag. This speaks to the concern
+in~\cite{fate2026} that false positives hurt real users: the model lines up work for a
+human instead of banning accounts by itself.
 
 % ===========================================================================
 \section{Limitations and Future Work}
 \label{sec:limits}
 
-Several limitations should be kept in mind. Only 5{,}105 of the crawled accounts are publicly
-released, and their labels rest on self-declaration, so some accounts marked as human are
-probably undeclared bots. The release contains no instance identifiers or timestamps, which
-rules out cross-instance and temporal splits; performance on new instances or future bots is
-therefore untested. The embeddings are supplied pre-computed, so we could not fine-tune the
-encoder. The hyperparameters of \casebot{} were fixed on exploration seeds that are disjoint
-from the evaluation seeds but drawn from the same data. In the four-class setting, the Cresci
-processing of~\cite{moreno2026} is not published, which explains why our base model reaches
-96.60\% instead of 97.29\%; the released genuine tweets cover only 1{,}083 users, and no
-embeddings are available for Cresci~\cite{cresci2017}. Finally, the accuracy gain is modest,
-most of it comes from tuning, and \casebot{} is considerably slower than the base model
+There are several limitations to keep in mind. Only 5{,}105 of the crawled accounts were
+made public, and their labels depend on self-declaration, so some accounts marked as
+human are probably bots that never said so. The release has no instance identifiers or
+timestamps, which rules out cross-instance and temporal splits; how the model performs
+on new instances or future bots has therefore not been tested. The embeddings come
+pre-computed, so we had no way to fine-tune the encoder. The hyperparameters of
+\casebot{} were set on exploration seeds that do not overlap with the evaluation seeds
+but come from the same data. In the four-class setting, the Cresci processing
+of~\cite{moreno2026} has not been published, which is why our base model gets 96.60\%
+rather than 97.29\%; the released genuine tweets cover only 1{,}083 users, and there are
+no embeddings for Cresci~\cite{cresci2017}. Lastly, the accuracy gain is modest, most of
+it is due to tuning, and \casebot{} is a good deal slower than the base model
 (Table~\ref{tab:eff}).
 
-Future work should extend the evaluation to Bluesky and study transfer across platforms. If the
-full crawl or a new collection with timestamps and instance identifiers becomes available,
-temporal and cross-instance splits would give a more realistic test. Fine-tuned multilingual
-encoders and features from the follow graph could strengthen the probes. A user study with
-Mastodon moderators is needed to find out whether reason cards and triage actually make their
-work faster and fairer.
+Future work should take the evaluation to Bluesky and look at transfer between
+platforms. If the full crawl, or a new collection with timestamps and instance
+identifiers, becomes available, temporal and cross-instance splits would make for a more
+realistic test. Fine-tuned multilingual encoders and follow-graph features could make
+the probes stronger. Finally, a user study with Mastodon moderators is needed to see
+whether reason cards and triage really make their work faster and fairer.
 
 % ===========================================================================
 \section{Conclusion}
 \label{sec:conclusion}
 
-This paper set out to build a stronger and more trustworthy bot detector for Mastodon than the
-default XGBoost of the first Fediverse study, and to evaluate it more rigorously. We proposed
-\casebot{}, which compresses multilingual embeddings and a metadata neighbourhood into
-out-of-fold probe scores, trains three heterogeneous gradient-boosted learners, and combines
-them with a calibrating logistic meta-learner. On the official release of 5{,}105 Mastodon
-accounts, under $5\times5$ repeated cross-validation with identical folds, \casebot{} achieves
-93.69\% accuracy against 93.00\% for the re-implemented base model ($p=0.004$), raises ROC-AUC
-to 0.9809 and lowers log-loss to 0.173 at an ECE of 0.017. It outperforms all baselines by 9.9
-to 14.4 points, keeps its advantage under prevalence shift, unseen languages, de-duplication
-and the rebuilt four-class task, and reduces the share of accounts needing manual review from
-45.3\% to 35.0\%. Beyond these numbers, the study shows that how embeddings are fed to a model
-matters more than whether they are used, and that calibrated, explained scores are what make a
-detector useful to the volunteers who moderate the Fediverse.
+Our aim was to build a bot detector for Mastodon that is stronger and more trustworthy
+than the default XGBoost of the first Fediverse study, and to evaluate it more
+rigorously. We proposed \casebot{}, which compresses multilingual embeddings and a
+metadata neighbourhood into out-of-fold probe scores, trains three different
+gradient-boosted learners, and combines them through a calibrating logistic
+meta-learner. On the official release of 5{,}105 Mastodon accounts, under $5\times5$
+repeated cross-validation with identical folds, \casebot{} reaches 93.69\% accuracy
+against 93.00\% for the re-implemented base model ($p=0.004$), lifts ROC-AUC to 0.9809
+and lowers log-loss to 0.173 at an ECE of 0.017. It beats every baseline by 9.9 to 14.4
+points, keeps its lead under prevalence shift, unseen languages, de-duplication and the
+rebuilt four-class task, and cuts the share of accounts that need manual review from
+45.3\% to 35.0\%. More broadly, the study shows that how embeddings are given to a model
+matters more than whether they are used at all, and that calibrated, explained scores
+are what make a detector genuinely useful to the volunteers who moderate the Fediverse.
 
 \begin{thebibliography}{40}
 \input{references_items}
